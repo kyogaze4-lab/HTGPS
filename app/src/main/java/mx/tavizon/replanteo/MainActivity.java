@@ -200,14 +200,24 @@ public class MainActivity extends Activity {
         String[] seg = path.substring(path.indexOf("/tile/") + 6).split("/");
         if (seg.length != 3) return null;
         for (String s : seg) if (!s.matches("\\d{1,8}")) return null;
-        File dir = new File(getFilesDir(), "mosaicos");
+        // "mosaicos2": la carpeta anterior podía tener cuadros grises de "sin datos"
+        File dir = new File(getFilesDir(), "mosaicos2");
         File f = new File(dir, seg[0] + "_" + seg[1] + "_" + seg[2] + ".jpg");
+        File none = new File(dir, seg[0] + "_" + seg[1] + "_" + seg[2] + ".none");
         try {
             if (f.length() > 0) return tileResponse(new FileInputStream(f));
+            if (none.exists()) return noTile(); // ya sabemos que no hay imagen a este acercamiento
             HttpURLConnection c = (HttpURLConnection) new URL(u.toString()).openConnection();
             c.setConnectTimeout(8000);
             c.setReadTimeout(15000);
-            if (c.getResponseCode() != 200) { c.disconnect(); return null; }
+            int code = c.getResponseCode();
+            if (code == 404) {
+                c.disconnect();
+                dir.mkdirs();
+                none.createNewFile();
+                return noTile();
+            }
+            if (code != 200) { c.disconnect(); return null; }
             ByteArrayOutputStream bo = new ByteArrayOutputStream();
             try (InputStream in = c.getInputStream()) {
                 byte[] b = new byte[16384];
@@ -226,6 +236,12 @@ public class MainActivity extends Activity {
         } catch (Exception e) {
             return null; // sin señal y sin copia guardada: el mapa queda sin ese mosaico
         }
+    }
+
+    private WebResourceResponse noTile() {
+        java.util.Map<String, String> h = new java.util.HashMap<>();
+        h.put("Access-Control-Allow-Origin", "*");
+        return new WebResourceResponse("text/plain", "utf-8", 404, "Not Found", h, new ByteArrayInputStream(new byte[0]));
     }
 
     private WebResourceResponse tileResponse(InputStream in) {
