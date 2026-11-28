@@ -44,7 +44,7 @@ main{flex:1;min-height:0;position:relative}
 .view{position:absolute;inset:0;overflow:auto;padding:14px max(14px,env(safe-area-inset-right,0px)) 18px max(14px,env(safe-area-inset-left,0px))}
 .view[hidden]{display:none!important}
 
-nav{display:grid;grid-template-columns:repeat(4,1fr);background:var(--panel);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
+nav{display:grid;grid-template-columns:repeat(5,1fr);background:var(--panel);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
 nav button{background:none;border:0;padding:9px 0 8px;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:12px;color:var(--mute)}
 nav button svg{width:24px;height:24px}
 nav button[aria-current="true"]{color:var(--flag);font-weight:700}
@@ -118,6 +118,19 @@ label.f input,label.f select{padding:11px 12px;border-radius:10px;border:1px sol
 .empty{text-align:center;padding:30px 12px;color:var(--mute)}
 .empty b{display:block;color:var(--ink);font-size:18px;margin-bottom:6px}
 
+/* Líneas */
+.sel{padding:11px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-size:16px;width:100%}
+#lcv{width:100%;height:250px;display:block}
+.lbig{font:700 26px/1.15 var(--mono);font-variant-numeric:tabular-nums;text-align:center}
+.lbig.ok{color:var(--ok)}
+.lsub{text-align:center;font:600 15px var(--mono);margin-top:4px}
+.lnote{text-align:center;color:var(--mute);font-size:13px;margin-top:4px}
+.stk{list-style:none;margin:0;padding:0;display:grid;gap:4px;font:13px var(--mono);font-variant-numeric:tabular-nums}
+.stk li{display:flex;gap:8px;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);padding:5px 0}
+.stk button{border:0;background:none;color:var(--mute);font-size:18px;padding:0 6px}
+.seq{font:13px var(--mono);color:var(--mute);min-height:1.4em;word-break:break-word}
+.chk{display:flex;gap:8px;align-items:center;font-size:14px}
+.chk input{width:20px;height:20px}
 #toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--bar);color:var(--barink);padding:10px 16px;border-radius:12px;font-weight:600;max-width:90vw;opacity:0;pointer-events:none;transition:opacity .25s;z-index:20}
 #toast.show{opacity:1}
 dialog{border:1px solid var(--line);border-radius:16px;background:var(--panel);color:var(--ink);max-width:min(92vw,420px);padding:18px}
@@ -175,6 +188,51 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
     </div>
     <div class="card"><h3>Comprobar con cinta</h3><div class="tape" id="tapeBox"><span class="note">Sin vértices cercanos.</span></div></div>
     <div class="card" id="measCard" hidden><h3>Registro de campo</h3><div class="meas" id="measTxt"></div></div>
+  </section>
+
+  <!-- LÍNEAS -->
+  <section class="view" id="vLines" hidden>
+    <div class="stack">
+      <div class="card stack">
+        <h3>Línea o polígono</h3>
+        <select id="lPath" class="sel" aria-label="Línea o polígono"></select>
+        <div class="tgtbar" id="lSegBar">
+          <button id="lPrev" aria-label="Tramo anterior">‹</button>
+          <div class="tgtname"><b id="lSegName" style="font-size:20px">—</b><small id="lSegInfo"></small></div>
+          <button id="lNext" aria-label="Tramo siguiente">›</button>
+        </div>
+        <label class="f">Poner estaca cada (m)<input id="lInt" type="number" min="0.5" step="0.5" inputmode="decimal"></label>
+      </div>
+      <div id="lEmpty" class="card empty" hidden><b>Este trabajo no tiene líneas</b>Crea una abajo eligiendo vértices, o importa un KML/KMZ con polígonos.</div>
+      <div id="lWork" class="stack">
+        <div class="card" style="padding:8px"><canvas id="lcv"></canvas></div>
+        <div>
+          <div class="lbig" id="lOff">—</div>
+          <div class="lsub" id="lSta"></div>
+          <div class="lnote" id="lNote">Activa el GPS</div>
+        </div>
+        <div class="actions">
+          <button class="btn primary" id="lMark">Marcar estaca (promediar)</button>
+          <button class="btn" id="lFree">Punto libre en la línea</button>
+          <button class="btn" id="lGps">Activar GPS</button>
+        </div>
+        <div class="card" id="lAvgCard" hidden>
+          <h3>Promediando posición</h3>
+          <div class="meas" id="lAvgTxt"></div>
+          <div class="progress"><i id="lAvgBar"></i></div>
+          <div class="row" style="margin-top:10px"><button class="btn" id="lAvgCancel">Cancelar</button></div>
+        </div>
+        <div class="card"><h3>Estacas de este tramo</h3><ul class="stk" id="lStakes"></ul></div>
+      </div>
+      <div class="card stack">
+        <h3>Nueva línea con vértices</h3>
+        <div class="row"><select id="lVtx" class="sel" aria-label="Vértice"></select><button class="btn" id="lAdd" style="flex:0 0 auto">Agregar</button></div>
+        <div class="seq" id="lSeq">Elige los vértices en orden.</div>
+        <label class="chk"><input type="checkbox" id="lClosed">Cerrar polígono (regresa al primer vértice)</label>
+        <div class="row"><button class="btn okb" id="lCreate">Crear línea</button><button class="btn" id="lClear">Limpiar</button></div>
+        <button class="btn danger" id="lDel">Borrar la línea seleccionada</button>
+      </div>
+    </div>
   </section>
 
   <!-- MAPA -->
@@ -236,6 +294,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
         <div class="row">
           <button class="btn" id="expCsv">CSV de campo</button>
           <button class="btn" id="expGpx">GPX marcados</button>
+          <button class="btn" id="expLin">CSV de líneas</button>
         </div>
         <p class="note">El CSV trae coordenadas de proyecto, coordenadas medidas, diferencias en metros y precisión de cada vértice.</p>
       </div>
@@ -272,6 +331,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 
 <nav>
   <button data-v="vGuide" aria-current="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 5l3 8h-6z" fill="currentColor"/></svg>Guiar</button>
+  <button data-v="vLines"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 19L9 7l6 8 6-10"/><circle cx="3" cy="19" r="1.6" fill="currentColor"/><circle cx="9" cy="7" r="1.6" fill="currentColor"/><circle cx="15" cy="15" r="1.6" fill="currentColor"/><circle cx="21" cy="5" r="1.6" fill="currentColor"/></svg>Líneas</button>
   <button data-v="vMap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2z"/><path d="M9 4v14M15 6v14"/></svg>Mapa</button>
   <button data-v="vList"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 6h13M8 12h13M8 18h13"/><circle cx="4" cy="6" r="1.4" fill="currentColor"/><circle cx="4" cy="12" r="1.4" fill="currentColor"/><circle cx="4" cy="18" r="1.4" fill="currentColor"/></svg>Puntos</button>
   <button data-v="vJob"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V8l8-4 8 4v12"/><path d="M9 20v-6h6v6"/></svg>Trabajo</button>
@@ -354,12 +414,12 @@ $("fileIn").onchange=async e=>{
       else if(ext==="kml"||/<kml/i.test(txt))res=parseKML(txt);
       else res=parseCSV(txt);}
     if(!res.pts.length)throw new Error("No encontré vértices en el archivo.");
-    addJob(name,res.pts,res.lines);
+    addJob(name,res.pts,res.lines,res.lnames);
     toast(`${res.pts.length} vértices importados`);show("vGuide");
   }catch(err){toast(err.message||"No pude leer el archivo");}
 };
-function addJob(name,pts,lines){
-  const j={id:uid(),name,created:Date.now(),lines:lines||[],pts:pts.map(p=>({id:uid(),name:p.name,lat:p.lat,lon:p.lon,status:"pend",meas:null,note:p.desc||""})),tgt:0};
+function addJob(name,pts,lines,lnames){
+  const j={id:uid(),name,created:Date.now(),lines:lines||[],lnames:lnames||[],pts:pts.map(p=>({id:uid(),name:p.name,lat:p.lat,lon:p.lon,status:"pend",meas:null,note:p.desc||""})),tgt:0};
   S.jobs.push(j);S.cur=j.id;save();
 }
 function parseCSV(txt){
@@ -396,15 +456,15 @@ function parseGPX(t){const d=xml(t),pts=[];
   const lines=[];d.querySelectorAll("trk,rte").forEach(tr=>{const c=[...tr.querySelectorAll("trkpt,rtept")].map(p=>[+p.getAttribute("lat"),+p.getAttribute("lon")]);if(c.length>1)lines.push(c);});
   return {pts,lines};}
 function coords(s){return s.trim().split(/\s+/).map(c=>c.split(",").map(Number)).filter(c=>c.length>=2&&!isNaN(c[0])).map(c=>[c[1],c[0]]);}
-function parseKML(t){const d=xml(t),pts=[],lines=[];
+function parseKML(t){const d=xml(t),pts=[],lines=[],lnames=[];
   d.querySelectorAll("Placemark").forEach((pm,i)=>{
     const nm=pm.querySelector("name");const name=nm?nm.textContent.trim():"P"+(pts.length+1);
     pm.querySelectorAll("Point coordinates").forEach(c=>{const k=coords(c.textContent)[0];if(k)pts.push({name,lat:k[0],lon:k[1],desc:""});});
-    pm.querySelectorAll("LineString coordinates, LinearRing coordinates").forEach(c=>{const k=coords(c.textContent);if(k.length>1)lines.push(k);});
+    pm.querySelectorAll("LineString coordinates, LinearRing coordinates").forEach(c=>{const k=coords(c.textContent);if(k.length>1){lines.push(k);lnames.push(nm?nm.textContent.trim():"");}});
   });
   // Si no hay puntos, usar los vértices de los polígonos
   if(!pts.length&&lines.length){const seen=new Map();lines.forEach(L=>L.forEach(([la,lo])=>{const key=la.toFixed(7)+","+lo.toFixed(7);if(!seen.has(key))seen.set(key,{name:"V"+(seen.size+1),lat:la,lon:lo});}));pts.push(...seen.values());}
-  return {pts,lines};}
+  return {pts,lines,lnames};}
 async function unzipKml(buf){
   const v=new DataView(buf);let eo=-1;
   for(let i=buf.byteLength-22;i>=Math.max(0,buf.byteLength-66000);i--)if(v.getUint32(i,true)===0x06054b50){eo=i;break;}
@@ -468,29 +528,37 @@ document.addEventListener("visibilitychange",()=>{if(document.visibilityState===
 
 /* ================= Promediado ================= */
 let avg=null;
-$("markBtn").onclick=()=>{
-  const j=job();if(!j||!j.pts.length){toast("Primero importa vértices");return;}
+const AVG_UI={cards:["avgCard","lAvgCard"],bars:["avgBar","lAvgBar"],txts:["avgTxt","lAvgTxt"],btns:["markBtn","lMark","lFree"]};
+/* Promedia lecturas durante S.avg segundos y entrega {lat,lon,acc,spread,n,t} a onDone */
+function startAvg(onDone){
   if(watchId===null){startGPS();toast("Activando GPS… vuelve a tocar cuando haya señal");return;}
   if(!gps){toast("Esperando señal GPS");return;}
-  avg={fixes:[gps],start:Date.now(),tgt:j.tgt};$("avgCard").hidden=false;$("markBtn").disabled=true;
-  avg.timer=setInterval(()=>{const el=(Date.now()-avg.start)/1000;$("avgBar").style.width=Math.min(100,el/S.avg*100)+"%";
-    $("avgTxt").textContent=`${avg.fixes.length} lecturas · ${Math.max(0,S.avg-el).toFixed(0)} s restantes · quédate quieto sobre la estaca`;
+  avg={fixes:[gps],start:Date.now(),onDone};
+  AVG_UI.cards.forEach(i=>$(i).hidden=false);AVG_UI.btns.forEach(i=>$(i).disabled=true);
+  avg.timer=setInterval(()=>{const el=(Date.now()-avg.start)/1000,w=Math.min(100,el/S.avg*100)+"%";
+    const tx=`${avg.fixes.length} lecturas · ${Math.max(0,S.avg-el).toFixed(0)} s restantes · quédate quieto sobre la estaca`;
+    AVG_UI.bars.forEach(i=>$(i).style.width=w);AVG_UI.txts.forEach(i=>$(i).textContent=tx);
     if(el>=S.avg)finishAvg();},250);
+}
+$("markBtn").onclick=()=>{
+  const j=job();if(!j||!j.pts.length){toast("Primero importa vértices");return;}
+  const tgt=j.tgt;
+  startAvg(r=>{const p=j.pts[tgt];if(!p)return;p.meas=r;p.status="ok";save();
+    const o=offset(p,r);toast(`${p.name} marcado · diferencia ${fmtM(Math.hypot(o.e,o.n))} m`);nextPending();});
 };
 $("avgCancel").onclick=()=>endAvg();
-function endAvg(){if(avg){clearInterval(avg.timer);}avg=null;$("avgCard").hidden=true;$("markBtn").disabled=false;render();}
+$("lAvgCancel").onclick=()=>endAvg();
+function endAvg(){if(avg){clearInterval(avg.timer);}avg=null;AVG_UI.cards.forEach(i=>$(i).hidden=true);AVG_UI.btns.forEach(i=>$(i).disabled=false);render();}
 function finishAvg(){
-  const fx=avg.fixes.filter(f=>f.acc<50);const j=job();const p=j&&j.pts[avg.tgt];
-  if(!fx.length||!p){toast("No hubo lecturas válidas. Intenta de nuevo.");endAvg();return;}
+  const fx=avg.fixes.filter(f=>f.acc<50);const cb=avg.onDone;
+  if(!fx.length){toast("No hubo lecturas válidas. Intenta de nuevo.");endAvg();return;}
   let sw=0,la=0,lo=0;fx.forEach(f=>{const w=1/(f.acc*f.acc);sw+=w;la+=f.lat*w;lo+=f.lon*w;});
   const m={lat:la/sw,lon:lo/sw};
   const spread=Math.sqrt(fx.reduce((s,f)=>{const o=offset(m,f);return s+o.e*o.e+o.n*o.n;},0)/fx.length);
   const accM=fx.reduce((s,f)=>s+f.acc,0)/fx.length;
-  p.meas={lat:m.lat,lon:m.lon,acc:accM,spread,n:fx.length,t:Date.now()};p.status="ok";save();
-  const o=offset(p,m);
-  toast(`${p.name} marcado · diferencia ${fmtM(Math.hypot(o.e,o.n))} m`);
   if(navigator.vibrate)navigator.vibrate([60,60,60]);
-  endAvg();nextPending();
+  endAvg();
+  cb({lat:m.lat,lon:m.lon,acc:accM,spread,n:fx.length,t:Date.now()});
 }
 $("skipBtn").onclick=()=>{const j=job();if(!j||!j.pts.length)return;const p=j.pts[j.tgt];p.status=p.status==="skip"?"pend":"skip";save();if(p.status==="skip")nextPending();else render();};
 function nextPending(){const j=job();if(!j)return;const n=j.pts.length;
@@ -624,6 +692,13 @@ function drawMap(){
   const ink=sat?"#ffffff":css("--ink"),mute=sat?"rgba(255,255,255,.9)":css("--mute"),flag=css("--flag"),ok=css("--ok"),you=css("--you"),line=css("--line");
   cx.lineWidth=sat?2:1.5;cx.strokeStyle=mute;
   j.lines.forEach(l=>{cx.beginPath();l.forEach((c,i)=>{const [x,y]=scr(loc({lat:c[0],lon:c[1]}));i?cx.lineTo(x,y):cx.moveTo(x,y);});cx.stroke();});
+  const sg=j.paths&&j.paths.length?curSeg(j):null;
+  if(sg){ // línea en replanteo: otras líneas creadas, tramo activo y estacas
+    cx.strokeStyle=mute;cx.setLineDash([4,4]);cx.lineWidth=1.5;
+    cx.beginPath();sg.path.c.forEach((c,i)=>{const [x,y]=scr(loc({lat:c[0],lon:c[1]}));i?cx.lineTo(x,y):cx.moveTo(x,y);});if(sg.path.closed)cx.closePath();cx.stroke();cx.setLineDash([]);
+    const a=scr(loc(sg.A)),b=scr(loc(sg.B));cx.strokeStyle=flag;cx.lineWidth=4;cx.beginPath();cx.moveTo(a[0],a[1]);cx.lineTo(b[0],b[1]);cx.stroke();
+    (sg.path.stakes||[]).forEach(s=>{const [x,y]=scr(loc(s));cx.fillStyle=ok;cx.fillRect(x-3.5,y-3.5,7,7);});
+  }
   const p=j.pts[j.tgt];
   if(gps&&p){const a=scr(loc(gps)),b=scr(loc(p));cx.setLineDash([6,5]);cx.strokeStyle=flag;cx.lineWidth=2;cx.beginPath();cx.moveTo(a[0],a[1]);cx.lineTo(b[0],b[1]);cx.stroke();cx.setLineDash([]);}
   cx.font="600 12px system-ui";cx.textAlign="left";
@@ -717,6 +792,141 @@ $("expGpx").onclick=()=>{const j=job();if(!j){toast("Sin trabajo");return;}const
   const g=`<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Replanteo" xmlns="http://www.topografix.com/GPX/1/1">\n`+ms.map(p=>`<wpt lat="${p.meas.lat.toFixed(8)}" lon="${p.meas.lon.toFixed(8)}"><name>${x(p.name)}</name><desc>Medido ±${p.meas.acc.toFixed(1)} m, ${p.meas.n} lecturas</desc></wpt>`).join("\n")+`\n</gpx>`;
   deliver(`Marcados ${j.name} ${stamp()}.gpx`,g,"application/gpx+xml");};
 
+/* ================= Líneas: replanteo de tramos y polígonos ================= */
+S.lint=S.lint||5;
+let lSeqIds=[];
+function vname(j,c){let best=null,bd=0.05;j.pts.forEach(p=>{const o=offset(p,{lat:c[0],lon:c[1]}),d=Math.hypot(o.e,o.n);if(d<bd){bd=d;best=p.name;}});return best;}
+function paths(j){
+  if(!j.paths){ // primera vez: las líneas y polígonos importados del KML/GPX
+    j.paths=(j.lines||[]).map((l,i)=>{let c=l.map(x=>[x[0],x[1]]),closed=false;
+      if(c.length>2){const o=offset({lat:c[0][0],lon:c[0][1]},{lat:c[c.length-1][0],lon:c[c.length-1][1]});if(Math.hypot(o.e,o.n)<0.02){c.pop();closed=true;}}
+      const nm=(j.lnames&&j.lnames[i])||((closed?"Polígono ":"Línea ")+(i+1));
+      return {id:uid(),name:nm,c,closed,stakes:[]};});
+    j.lp=0;j.ls=0;save();}
+  return j.paths;}
+function nSegs(p){return p.closed?p.c.length:p.c.length-1;}
+function curSeg(j){const ps=paths(j);if(!ps.length)return null;
+  if(!(j.lp<ps.length))j.lp=0;const path=ps[j.lp];const n=nSegs(path);if(n<1)return null;if(!(j.ls<n))j.ls=0;
+  const i=j.ls,ca=path.c[i],cb=path.c[(i+1)%path.c.length];
+  const A={lat:ca[0],lon:ca[1]},B={lat:cb[0],lon:cb[1]};const v=offset(A,B),L=Math.hypot(v.e,v.n);
+  return {path,i,n,A,B,L,u:{e:v.e/(L||1),n:v.n/(L||1)},az:(Math.atan2(v.e,v.n)*R2D+360)%360,
+    na:vname(j,ca)||("P"+(i+1)),nb:vname(j,cb)||("P"+((i+1)%path.c.length+1))};}
+/* posición respecto al tramo: avance desde A y desviación lateral (+ = a la derecha caminando de A hacia B) */
+function rel(sg,p){const o=offset(sg.A,p);return {al:o.e*sg.u.e+o.n*sg.u.n,rt:o.e*sg.u.n-o.n*sg.u.e};}
+function atSt(sg,st){const s=sg.A.lat*D2R,sn=Math.sin(s);const M=A*(1-E2)/Math.pow(1-E2*sn*sn,1.5),Nr=A/Math.sqrt(1-E2*sn*sn);
+  return {lat:sg.A.lat+st*sg.u.n/M*R2D,lon:sg.A.lon+st*sg.u.e/(Nr*Math.cos(s))*R2D};}
+function stations(sg){const iv=Math.max(0.5,S.lint),s=[];for(let x=0;x<=sg.L+1e-6&&s.length<2000;x+=iv)s.push(+x.toFixed(3));
+  if(sg.L-s[s.length-1]>0.01)s.push(+sg.L.toFixed(3));return s;}
+function segStakes(sg){return (sg.path.stakes||[]).filter(s=>s.seg===sg.i);}
+function targetSt(sg,al){const done=new Set(segStakes(sg).filter(s=>s.st!=null).map(s=>s.st));
+  const pend=stations(sg).filter(x=>!done.has(x));if(!pend.length)return null;
+  return pend.reduce((b,x)=>Math.abs(x-al)<Math.abs(b-al)?x:b,pend[0]);}
+const lr=v=>v>0?"derecha":"izquierda";
+
+$("lPath").onchange=e=>{const j=job();j.lp=+e.target.value;j.ls=0;save();render();};
+$("lPrev").onclick=()=>{const j=job(),sg=j&&curSeg(j);if(!sg)return;j.ls=(sg.i-1+sg.n)%sg.n;save();render();};
+$("lNext").onclick=()=>{const j=job(),sg=j&&curSeg(j);if(!sg)return;j.ls=(sg.i+1)%sg.n;save();render();};
+$("lInt").onchange=e=>{S.lint=Math.max(0.5,parseFloat(String(e.target.value).replace(",","."))||5);save();render();};
+$("lGps").onclick=()=>watchId===null?startGPS():stopGPS();
+function lMarkAt(free){
+  const j=job(),sg=j&&curSeg(j);if(!sg){toast("Primero elige o crea una línea");return;}
+  const pi=j.lp,si=sg.i;
+  startAvg(r=>{const jj=job();if(jj!==j)return;const path=j.paths[pi];if(!path)return;
+    const g=curSegOf(j,pi,si),q=rel(g,r);let st=null;
+    if(!free){st=targetSt(g,q.al);}
+    path.stakes=path.stakes||[];
+    path.stakes.push({id:uid(),seg:si,st,lat:r.lat,lon:r.lon,al:q.al,rt:q.rt,acc:r.acc,spread:r.spread,n:r.n,t:r.t});save();
+    const msg=st==null?`Punto en ${q.al.toFixed(2)} m`:`Estaca ${st.toFixed(2)} m`;
+    toast(`${msg} · ${Math.abs(q.rt).toFixed(2)} m a la ${lr(q.rt)} de la línea`+(st!=null?` · ${(q.al-st)>=0?"+":""}${(q.al-st).toFixed(2)} m de la estación`:""));
+    render();});
+}
+function curSegOf(j,pi,si){const k1=j.lp,k2=j.ls;j.lp=pi;j.ls=si;const g=curSeg(j);j.lp=k1;j.ls=k2;return g;}
+$("lMark").onclick=()=>lMarkAt(false);
+$("lFree").onclick=()=>lMarkAt(true);
+$("lAdd").onclick=()=>{const v=$("lVtx").value;if(v==="")return;lSeqIds.push(v);renderLines();};
+$("lClear").onclick=()=>{lSeqIds=[];renderLines();};
+$("lCreate").onclick=()=>{const j=job();if(!j)return;
+  const pts=lSeqIds.map(id=>j.pts.find(p=>p.id===id)).filter(Boolean);
+  if(pts.length<2){toast("Elige al menos 2 vértices");return;}
+  const closed=$("lClosed").checked&&pts.length>2;
+  paths(j).push({id:uid(),name:pts.map(p=>p.name).join("-")+(closed?" (polígono)":""),c:pts.map(p=>[p.lat,p.lon]),closed,stakes:[]});
+  j.lp=j.paths.length-1;j.ls=0;lSeqIds=[];$("lClosed").checked=false;save();toast("Línea creada");render();};
+$("lDel").onclick=async()=>{const j=job();if(!j||!paths(j).length)return;const p=j.paths[j.lp];
+  if(!(await ask(`¿Borrar "${p.name}" y sus ${(p.stakes||[]).length} estacas registradas?`)))return;
+  j.paths.splice(j.lp,1);j.lp=0;j.ls=0;save();toast("Línea borrada");render();};
+
+const lcv=$("lcv"),lx=lcv.getContext("2d");
+function drawLine(sg,q,st){
+  const r=lcv.getBoundingClientRect(),d=devicePixelRatio||1;if(!r.width)return;
+  if(lcv.width!==Math.round(r.width*d)){lcv.width=Math.round(r.width*d);lcv.height=Math.round(r.height*d);}
+  lx.setTransform(d,0,0,d,0,0);const W=r.width,H=r.height;lx.clearRect(0,0,W,H);
+  const ink=css("--ink"),mute=css("--mute"),flag=css("--flag"),ok=css("--ok"),you=css("--you"),line=css("--line");
+  lx.font="600 11px system-ui";lx.textBaseline="middle";
+  // --- tramo completo ---
+  const m=26,y0=42,sx=(W-2*m)/Math.max(sg.L,0.01);
+  lx.strokeStyle=ink;lx.lineWidth=3;lx.beginPath();lx.moveTo(m,y0);lx.lineTo(W-m,y0);lx.stroke();
+  const stk=segStakes(sg),done=new Set(stk.filter(s=>s.st!=null).map(s=>s.st)),sts=stations(sg);
+  if(sts.length*6<W)sts.forEach(x=>{lx.strokeStyle=done.has(x)?ok:(x===st?flag:mute);lx.lineWidth=x===st?3:1.5;lx.beginPath();lx.moveTo(m+x*sx,y0-7);lx.lineTo(m+x*sx,y0+7);lx.stroke();});
+  lx.fillStyle=ink;lx.textAlign="left";lx.fillText(sg.na,4,y0-18);lx.textAlign="right";lx.fillText(sg.nb,W-4,y0-18);
+  lx.fillStyle=mute;lx.textAlign="center";lx.fillText(`${sg.L.toFixed(2)} m · rumbo ${sg.az.toFixed(0)}°`,W/2,y0-18);
+  if(q){const px=Math.min(W-6,Math.max(6,m+q.al*sx)),py=y0+Math.max(-30,Math.min(30,q.rt*sx));
+    lx.fillStyle=you;lx.beginPath();lx.arc(px,py,6,0,7);lx.fill();}
+  // --- mira alrededor de la estaca objetivo ---
+  const top=80,cy=top+(H-top)/2,cxm=W/2;
+  lx.strokeStyle=line;lx.lineWidth=1;lx.strokeRect(1,top,W-2,H-top-1);
+  const st0=st!=null?st:(q?Math.max(0,Math.min(sg.L,q.al)):0);
+  const dd=q?Math.hypot(q.al-st0,q.rt):0,R=Math.max(2,Math.min(60,dd*1.3),q&&gps?gps.acc*1.1:0),k=((H-top)/2-10)/R;
+  lx.strokeStyle=ink;lx.lineWidth=2.5;lx.beginPath();
+  const x0=cxm+(0-st0)*k,x1=cxm+(sg.L-st0)*k;lx.moveTo(Math.max(4,x0),cy);lx.lineTo(Math.min(W-4,x1),cy);lx.stroke();
+  if(st!=null){lx.strokeStyle=flag;lx.lineWidth=2;lx.beginPath();lx.moveTo(cxm,cy-14);lx.lineTo(cxm,cy+14);lx.stroke();
+    lx.beginPath();lx.arc(cxm,cy,Math.max(3,S.tol*k),0,7);lx.stroke();}
+  stk.forEach(s=>{const x=cxm+(s.al-st0)*k,y=cy+s.rt*k;if(x>0&&x<W&&y>top&&y<H){lx.fillStyle=ok;lx.fillRect(x-3,y-3,6,6);}});
+  if(q){const x=cxm+(q.al-st0)*k,y=cy+q.rt*k;
+    if(gps){lx.fillStyle=you;lx.globalAlpha=.15;lx.beginPath();lx.arc(x,y,gps.acc*k,0,7);lx.fill();lx.globalAlpha=1;}
+    lx.fillStyle=you;lx.strokeStyle="#fff";lx.lineWidth=2;lx.beginPath();lx.arc(Math.min(W-8,Math.max(8,x)),Math.min(H-8,Math.max(top+8,y)),7,0,7);lx.fill();lx.stroke();}
+  lx.fillStyle=mute;lx.textAlign="left";lx.fillText(st!=null?`Estaca ${st.toFixed(2)} m`:"Sobre la línea",8,top+12);
+  lx.textAlign="right";lx.fillText(`cuadro ±${R.toFixed(R<10?1:0)} m`,W-8,top+12);
+  lx.textAlign="left";lx.fillText(`← hacia ${sg.na}`,8,H-12);lx.textAlign="right";lx.fillText(`hacia ${sg.nb} →`,W-8,H-12);
+}
+function renderLines(){
+  const j=job();$("lGps").textContent=watchId===null?"Activar GPS":"Apagar GPS";$("lInt").value=S.lint;
+  const ps=j?paths(j):[];
+  $("lPath").innerHTML=ps.length?ps.map((p,i)=>`<option value="${i}" ${i===j.lp?"selected":""}>${esc(p.name)} (${nSegs(p)} tramo${nSegs(p)===1?"":"s"})</option>`).join(""):'<option>Sin líneas</option>';
+  $("lPath").disabled=!ps.length;$("lDel").hidden=!ps.length;
+  $("lVtx").innerHTML=j&&j.pts.length?'<option value="">Vértice…</option>'+j.pts.map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join(""):'<option value="">Sin vértices</option>';
+  $("lSeq").textContent=lSeqIds.length&&j?lSeqIds.map(id=>(j.pts.find(p=>p.id===id)||{}).name).join(" → "):"Elige los vértices en orden.";
+  const sg=j&&curSeg(j);
+  $("lEmpty").hidden=!!sg;$("lWork").hidden=!sg;$("lSegBar").hidden=!sg;
+  if(!sg)return;
+  $("lSegName").textContent=`${sg.na} → ${sg.nb}`;
+  $("lSegInfo").textContent=`Tramo ${sg.i+1} de ${sg.n} · ${sg.L.toFixed(2)} m · rumbo ${sg.az.toFixed(0)}° · ${segStakes(sg).length} estacas`;
+  const q=gps?rel(sg,gps):null,st=targetSt(sg,q?q.al:0);
+  drawLine(sg,q,st);
+  if(!q){$("lOff").textContent="—";$("lOff").className="lbig";$("lSta").textContent=st!=null?`Siguiente estaca: ${st.toFixed(2)} m desde ${sg.na}`:"Todas las estacas del tramo marcadas";
+    $("lNote").textContent=watchId===null?"Activa el GPS":"Buscando satélites…";}
+  else{
+    const on=Math.abs(q.rt)<=S.tol;
+    $("lOff").textContent=on?"Sobre la línea":`${fmtM(Math.abs(q.rt))} m → ve a la ${lr(-q.rt)}`;
+    $("lOff").className="lbig"+(on?" ok":"");
+    if(st!=null){const da=st-q.al,here=Math.abs(da)<=S.tol&&on;
+      $("lSta").textContent=here?`Estás en la estaca ${st.toFixed(2)} m`:`Estaca ${st.toFixed(2)} m: ${da>=0?"avanza":"regresa"} ${fmtM(Math.abs(da))} m`;
+      if(here&&!renderLines._h&&navigator.vibrate)navigator.vibrate(200);renderLines._h=here;}
+    else $("lSta").textContent="Todas las estacas del tramo marcadas";
+    $("lNote").textContent=`Avance ${q.al.toFixed(2)} de ${sg.L.toFixed(2)} m`+(q.al<0?" (antes del inicio)":q.al>sg.L?" (después del final)":"")+
+      ` · izquierda/derecha caminando de ${sg.na} a ${sg.nb} · GPS ±${gps.acc.toFixed(1)} m`;
+  }
+  const stk=segStakes(sg).slice().sort((a,b)=>a.al-b.al);
+  $("lStakes").innerHTML=stk.length?stk.map(s=>`<li><span>${s.st!=null?"Est. "+s.st.toFixed(2):"Libre "+s.al.toFixed(2)} m</span><span>${Math.abs(s.rt).toFixed(2)} m ${s.rt>=0?"der":"izq"} · ±${s.acc.toFixed(1)}</span><button data-id="${s.id}" aria-label="Borrar estaca">×</button></li>`).join(""):'<li><span class="note">Aún no hay estacas en este tramo.</span></li>';
+  $("lStakes").querySelectorAll("button[data-id]").forEach(b=>b.onclick=()=>{sg.path.stakes=sg.path.stakes.filter(s=>s.id!==b.dataset.id);save();render();});
+}
+$("expLin").onclick=()=>{const j=job();if(!j){toast("Sin trabajo");return;}
+  const rows=[["Linea","Tramo","De","A","Estacion_m","Tipo","Lat","Lon","E","N","Avance_m","Desv_lateral_m(+der)","Dif_estacion_m","Precision_m","Dispersion_m","Lecturas","Fecha"]];
+  paths(j).forEach((p,pi)=>(p.stakes||[]).forEach(s=>{const g=curSegOf(j,pi,s.seg);const u=toUTM(s.lat,s.lon,S.zone);
+    rows.push([p.name,s.seg+1,g?g.na:"",g?g.nb:"",s.st!=null?s.st.toFixed(3):"",s.st!=null?"estaca":"libre",s.lat.toFixed(8),s.lon.toFixed(8),u.E.toFixed(3),u.N.toFixed(3),
+      s.al.toFixed(3),s.rt.toFixed(3),s.st!=null?(s.al-s.st).toFixed(3):"",s.acc.toFixed(1),s.spread.toFixed(2),s.n,new Date(s.t).toLocaleString("es-MX")]);}));
+  if(rows.length<2){toast("Aún no hay estacas en líneas");return;}
+  deliver(`Lineas ${j.name} ${stamp()}.csv`,"﻿"+rows.map(r=>r.map(v=>/[",;\n]/.test(String(v))?`"${String(v).replace(/"/g,'""')}"`:v).join(",")).join("\r\n"),"text/csv");};
+
 /* ================= Render general ================= */
 function render(){
   const j=job();
@@ -729,6 +939,7 @@ function render(){
   if(curView==="vGuide")renderGuide();
   else if(curView==="vList")renderList();
   else if(curView==="vMap"){if(!view.ready)fit();else drawMap();}
+  else if(curView==="vLines")renderLines();
   else renderJob();
 }
 if(S.gpsOn)startGPS();
