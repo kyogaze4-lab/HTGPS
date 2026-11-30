@@ -123,6 +123,31 @@ label.f input,label.f select{padding:11px 12px;border-radius:10px;border:1px sol
 .help ol{margin:6px 0 0;padding-left:20px;display:grid;gap:6px}
 .danger{color:var(--bad)}
 .empty{text-align:center;padding:30px 12px;color:var(--mute)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.grid2 .wide,.fgrid .wide{grid-column:1/-1}
+.fgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:end}
+.btn.sm{padding:9px 14px;font-size:14px;border-radius:10px;flex:0 0 auto}
+.jobhead{display:flex;gap:10px;align-items:flex-start}
+.jobname{flex:1;min-width:0;display:grid;gap:2px}
+.jobname small{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--mute)}
+.jobname b{font-size:20px;line-height:1.25;overflow-wrap:anywhere}
+details.sec{padding:0}
+details.sec>summary{list-style:none;cursor:pointer;padding:15px 14px;font-weight:700;font-size:15px;display:flex;justify-content:space-between;align-items:center;gap:10px}
+details.sec>summary::-webkit-details-marker{display:none}
+details.sec>summary::after{content:"›";font-size:22px;line-height:1;color:var(--mute);transform:rotate(90deg);transition:transform .2s}
+details.sec[open]>summary::after{transform:rotate(-90deg)}
+details.sec>summary small{font-weight:400;color:var(--mute);font-size:12px;margin-left:auto}
+.secbody{padding:0 14px 14px;display:grid;gap:12px}
+.plist .ed{flex:none;border:1px solid var(--line);background:var(--bg);border-radius:10px;width:40px;height:40px;font-size:17px}
+#ed{width:min(94vw,440px);max-height:88vh;overflow:auto;padding:16px}
+#ed h3{margin:0 0 12px;font-size:17px}
+.edbtns{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:16px}
+.edbtns .wide{grid-column:1/-1}
+.edbtns .btn{padding:12px 8px;font-size:15px}
+.elist{list-style:none;margin:0;padding:0;display:grid;gap:4px;max-height:34vh;overflow:auto}
+.elist li{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:10px;padding:6px 6px 6px 12px;font:14px var(--mono)}
+.elist li span{flex:1}
+.elist button{border:0;background:none;color:var(--bad);font-size:18px;width:36px;height:32px}
 .empty b{display:block;color:var(--ink);font-size:18px;margin-bottom:6px}
 
 /* Líneas */
@@ -204,7 +229,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
     <div class="stack">
       <div class="card stack">
         <h3>Línea o polígono</h3>
-        <select id="lPath" class="sel" aria-label="Línea o polígono"></select>
+        <div class="row" style="flex-wrap:nowrap"><select id="lPath" class="sel" aria-label="Línea o polígono" style="min-width:0"></select><button class="btn sm" id="lEdit">Editar</button></div>
         <div class="tgtbar" id="lSegBar">
           <button id="lPrev" aria-label="Tramo anterior">‹</button>
           <div class="tgtname"><b id="lSegName" style="font-size:20px">—</b><small id="lSegInfo"></small></div>
@@ -239,7 +264,6 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
         <div class="seq" id="lSeq">Elige los vértices en orden.</div>
         <label class="chk"><input type="checkbox" id="lClosed">Cerrar polígono (regresa al primer vértice)</label>
         <div class="row"><button class="btn okb" id="lCreate">Crear línea</button><button class="btn" id="lClear">Limpiar</button></div>
-        <button class="btn danger" id="lDel">Borrar la línea seleccionada</button>
       </div>
     </div>
   </section>
@@ -256,10 +280,12 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
       <button data-m="ver" aria-pressed="true">Ver</button>
       <button data-m="vtx" aria-pressed="false">+ Vértice</button>
       <button data-m="lin" aria-pressed="false">Línea</button>
+      <button data-m="edit" aria-pressed="false">Editar</button>
     </div>
     <div class="mbar" id="mbar" hidden>
       <p id="mHint"></p>
       <div class="row" id="mBtnsVtx"><button class="btn" id="mHere">Vértice en mi posición</button><button class="btn" id="mUndoV">Deshacer</button></div>
+      <div class="row" id="mBtnsEdit"><button class="btn" id="mUndoM">Deshacer movimiento</button></div>
       <div class="row" id="mBtnsLin"><button class="btn" id="mUndoL">Deshacer</button><button class="btn" id="mClose">Cerrar polígono</button><button class="btn okb" id="mDone">Terminar</button></div>
     </div>
     <div class="legend" id="mLegend"><span><i style="background:var(--flag)"></i>Pendiente</span><span><i style="background:var(--ok)"></i>Marcado</span><span><i style="background:var(--you)"></i>Tú</span></div>
@@ -267,6 +293,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 
   <!-- PUNTOS -->
   <section class="view" id="vList" hidden>
+    <div class="row" style="margin-bottom:10px"><button class="btn" id="pAdd">+ Agregar vértice</button></div>
     <div class="summary" id="sumBox"></div>
     <div class="seg" role="group" aria-label="Filtro">
       <button data-f="all" aria-pressed="true">Todos</button>
@@ -280,60 +307,55 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
   <section class="view" id="vJob" hidden>
     <div class="stack">
       <div class="card stack">
-        <h3>Trabajo actual</h3>
-        <select id="jobSel" aria-label="Trabajo" style="padding:11px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);font-size:16px"></select>
-        <label class="btn primary filebtn">Importar vértices
+        <div class="jobhead">
+          <div class="jobname"><small>Trabajo actual</small><b id="jName">Sin trabajo</b><span class="note" id="jStats"></span></div>
+          <button class="btn sm" id="jEdit">Editar</button>
+        </div>
+        <label class="f" id="jSelRow">Cambiar de trabajo<select id="jobSel" class="sel"></select></label>
+        <label class="btn primary filebtn">Importar archivo
           <input type="file" id="fileIn" accept=".csv,.txt,.gpx,.kml,.kmz,application/vnd.google-earth.kmz,application/vnd.google-earth.kml+xml,text/csv,application/gpx+xml">
         </label>
-        <p class="note">Acepta CSV (Lat/Lon o Este/Norte UTM), GPX, KML y KMZ. Cada archivo crea un trabajo nuevo.</p>
-        <button class="btn" id="demoBtn">Crear ejemplo junto a mí</button>
+        <p class="note">CSV (Lat/Lon o Este/Norte UTM), GPX, KML o KMZ. Cada archivo crea un trabajo nuevo.</p>
+        <div class="grid2"><button class="btn" id="newJob">Trabajo vacío</button><button class="btn" id="demoBtn">Ejemplo junto a mí</button></div>
       </div>
 
-      <div class="card stack">
-        <h3>Imagen satelital</h3>
-        <button class="btn" id="satSave">Guardar imagen para usar sin señal</button>
-        <p class="note" id="satNote">Descarga la imagen del área de este trabajo (con 150 m alrededor) mientras tengas internet. Después el mapa la muestra aunque en el terreno no haya señal. Actívala en Mapa con el botón Sat.</p>
-      </div>
+      <details class="card sec">
+        <summary>Exportar resultados</summary>
+        <div class="secbody">
+          <div class="grid2">
+            <button class="btn" id="expCsv">CSV de vértices</button>
+            <button class="btn" id="expGpx">GPX marcados</button>
+            <button class="btn wide" id="expLin">CSV de líneas</button>
+          </div>
+          <p class="note">Coordenadas de proyecto y medidas, diferencias en metros y precisión de cada punto.</p>
+        </div>
+      </details>
 
-      <div class="card stack">
-        <h3>Agregar vértice a mano</h3>
-        <div class="row">
-          <label class="f">Nombre<input id="aName" placeholder="V35"></label>
-          <label class="f">Formato<select id="aFmt"><option value="utm">UTM (Este, Norte)</option><option value="ll">Lat, Lon</option></select></label>
+      <details class="card sec">
+        <summary>Imagen satelital</summary>
+        <div class="secbody">
+          <button class="btn" id="satSave">Guardar imagen para usar sin señal</button>
+          <p class="note" id="satNote">Descarga la imagen del área de este trabajo (con 150 m alrededor) mientras tengas internet. Después el mapa la muestra aunque no haya señal. Actívala en Mapa con el botón Sat.</p>
         </div>
-        <div class="row">
-          <label class="f" id="aL1">Este (m)<input id="aX" inputmode="decimal"></label>
-          <label class="f" id="aL2">Norte (m)<input id="aY" inputmode="decimal"></label>
-        </div>
-        <button class="btn" id="addBtn">Agregar</button>
-      </div>
+      </details>
 
-      <div class="card stack">
-        <h3>Exportar resultados</h3>
-        <div class="row">
-          <button class="btn" id="expCsv">CSV de campo</button>
-          <button class="btn" id="expGpx">GPX marcados</button>
-          <button class="btn" id="expLin">CSV de líneas</button>
+      <details class="card sec">
+        <summary>Ajustes</summary>
+        <div class="secbody">
+          <div class="fgrid">
+            <label class="f">Zona UTM<input id="sZone" type="number" min="1" max="60" inputmode="numeric"></label>
+            <label class="f">Hemisferio<select id="sHemi"><option value="N">Norte</option><option value="S">Sur</option></select></label>
+            <label class="f">Declinación (° Este)<input id="sDecl" type="number" step="0.1" inputmode="decimal"></label>
+            <label class="f">Tolerancia "AQUÍ" (m)<input id="sTol" type="number" step="0.1" min="0.1" inputmode="decimal"></label>
+            <label class="f wide">Segundos para promediar<input id="sAvg" type="number" min="3" max="120" inputmode="numeric"></label>
+          </div>
+          <label class="chk" id="sFullRow"><input type="checkbox" id="sFull">Seguimiento completo del GPS: lecturas a ritmo constante y más estables; gasta más batería</label>
         </div>
-        <p class="note">El CSV trae coordenadas de proyecto, coordenadas medidas, diferencias en metros y precisión de cada vértice.</p>
-      </div>
+      </details>
 
-      <div class="card stack">
-        <h3>Ajustes</h3>
-        <div class="row">
-          <label class="f">Zona UTM<input id="sZone" type="number" min="1" max="60" inputmode="numeric"></label>
-          <label class="f">Hemisferio<select id="sHemi"><option value="N">Norte</option><option value="S">Sur</option></select></label>
-        </div>
-        <div class="row">
-          <label class="f">Declinación magnética (° Este +)<input id="sDecl" type="number" step="0.1" inputmode="decimal"></label>
-          <label class="f">Tolerancia "AQUÍ" (m)<input id="sTol" type="number" step="0.1" min="0.1" inputmode="decimal"></label>
-        </div>
-        <label class="f">Segundos para promediar<input id="sAvg" type="number" min="3" max="120" inputmode="numeric"></label>
-        <label class="chk" id="sFullRow"><input type="checkbox" id="sFull">Seguimiento completo del GPS: lecturas a ritmo constante y más estables, gasta más batería (Android 12 o más nuevo)</label>
-      </div>
-
-      <div class="card help">
-        <h3>Cómo marcar mejor</h3>
+      <details class="card sec help">
+        <summary>Cómo marcar mejor</summary>
+        <div class="secbody">
         <ol>
           <li>Espera a que el GPS marque verde (±3 m o mejor) antes de empezar.</li>
           <li>Camina siguiendo la flecha. Con la brújula activa, la flecha apunta hacia el vértice; sin brújula, guíate por los metros al Norte/Sur y Este/Oeste.</li>
@@ -341,10 +363,10 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
           <li>El GPS del celular tiene 2 a 5 m de error. Para la estaca definitiva, mide con cinta las distancias de "Comprobar con cinta" desde dos vértices ya marcados y ajusta.</li>
           <li>Al terminar, exporta el CSV para revisar las diferencias en la computadora.</li>
         </ol>
-      </div>
+        </div>
+      </details>
 
-      <button class="btn danger" id="delJob">Borrar este trabajo</button>
-      <p class="note" style="text-align:center">Replanteo · Héctor Tavizon · datos guardados solo en este teléfono</p>
+      <p class="note" style="text-align:center">Replanteo · Ing. Hector Tavizon · datos guardados solo en este teléfono</p>
     </div>
   </section>
 </main>
@@ -357,6 +379,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
   <button data-v="vJob"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V8l8-4 8 4v12"/><path d="M9 20v-6h6v6"/></svg>Trabajo</button>
 </nav>
 <div id="toast" role="status" aria-live="polite"></div>
+<dialog id="ed"><h3 id="edTitle"></h3><div id="edBody" class="stack"></div><div id="edBtns" class="edbtns"></div></dialog>
 <dialog id="dlg"><p id="dlgTxt" style="margin-top:0"></p><div class="row"><button class="btn" id="dlgNo">Cancelar</button><button class="btn okb" id="dlgYes">Sí</button></div></dialog>
 
 <script>
@@ -638,8 +661,9 @@ function renderList(){
   $("sumBox").innerHTML=`<span>Total <b>${j.pts.length}</b></span><span>Marcados <b>${ok}</b></span><span>Pendientes <b>${j.pts.length-ok-sk}</b></span>`;
   ul.innerHTML=j.pts.map((p,i)=>{if(filter!=="all"&&p.status!==filter)return"";
     const d=gps?fmtM(distBear(gps,p).d)+" m":"";const u=toUTM(p.lat,p.lon,S.zone);
-    return `<li data-i="${i}" class="${i===j.tgt?"cur":""}"><span class="dot ${p.status}"></span><span class="nm"><b>${esc(p.name)}</b><small>E ${u.E.toFixed(2)} · N ${u.N.toFixed(2)}</small></span><span class="d">${d}</span></li>`;}).join("");
-  ul.querySelectorAll("li[data-i]").forEach(li=>li.onclick=()=>{j.tgt=+li.dataset.i;save();show("vGuide");});
+    return `<li data-i="${i}" class="${i===j.tgt?"cur":""}"><span class="dot ${p.status}"></span><span class="nm"><b>${esc(p.name)}</b><small>E ${u.E.toFixed(2)} · N ${u.N.toFixed(2)}</small></span><span class="d">${d}</span><button class="ed" data-e="${i}" aria-label="Editar ${esc(p.name)}">✎</button></li>`;}).join("");
+  ul.querySelectorAll("li[data-i]").forEach(li=>li.onclick=e=>{if(e.target.closest("button"))return;j.tgt=+li.dataset.i;save();show("vGuide");});
+  ul.querySelectorAll("button[data-e]").forEach(b=>b.onclick=()=>openV(+b.dataset.e));
 }
 
 /* ================= Render: Mapa ================= */
@@ -754,16 +778,29 @@ function drawMap(){
 }
 const ptrs=new Map();let pinch=null,moved=0;
 cv.addEventListener("pointerdown",e=>{cv.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,[e.clientX,e.clientY]);moved=0;
+  dragV=null;
+  if(mMode==="edit"&&ptrs.size===1&&job()){const r=cv.getBoundingClientRect(),i=nearPt(job(),e.clientX-r.left,e.clientY-r.top);
+    if(i>=0){const p=job().pts[i];dragV={id:p.id,orig:{lat:p.lat,lon:p.lon}};}}
   if(ptrs.size===2){const [a,b]=[...ptrs.values()];pinch={d:Math.hypot(a[0]-b[0],a[1]-b[1]),s:view.s};}});
 cv.addEventListener("pointermove",e=>{if(!ptrs.has(e.pointerId))return;const prev=ptrs.get(e.pointerId);ptrs.set(e.pointerId,[e.clientX,e.clientY]);
+  if(dragV&&ptrs.size===1){moved+=Math.abs(e.clientX-prev[0])+Math.abs(e.clientY-prev[1]);
+    if(moved>=8){const j=job(),p=j&&j.pts.find(q=>q.id===dragV.id),r=cv.getBoundingClientRect();if(p)moveVertexTo(j,p,screenToLatLon(e.clientX-r.left,e.clientY-r.top),true);}
+    drawMap();return;}
+  if(ptrs.size>1)dragV=null;
   if(ptrs.size===2&&pinch){const [a,b]=[...ptrs.values()];view.s=Math.max(.05,Math.min(400,pinch.s*Math.hypot(a[0]-b[0],a[1]-b[1])/pinch.d));moved+=10;}
   else if(ptrs.size===1){const dx=e.clientX-prev[0],dy=e.clientY-prev[1];moved+=Math.abs(dx)+Math.abs(dy);view.x-=dx/view.s;view.y+=dy/view.s;}
   drawMap();});
-function up(e){if(ptrs.size===1&&moved<8)tapMap(e);ptrs.delete(e.pointerId);if(ptrs.size<2)pinch=null;}
+function up(e){
+  if(dragV&&ptrs.size===1&&moved>=8){const j=job(),p=j&&j.pts.find(q=>q.id===dragV.id);
+    if(p){moveVertexTo(j,p,{lat:p.lat,lon:p.lon});const o=offset(dragV.orig,p);mLastMove={id:p.id,orig:dragV.orig};
+      toast(`${p.name} movido ${fmtM(Math.hypot(o.e,o.n))} m`);mHint();render();}
+    dragV=null;ptrs.delete(e.pointerId);return;}
+  dragV=null;
+  if(ptrs.size===1&&moved<8)tapMap(e);ptrs.delete(e.pointerId);if(ptrs.size<2)pinch=null;}
 cv.addEventListener("pointerup",up);cv.addEventListener("pointercancel",e=>{ptrs.delete(e.pointerId);pinch=null;});
 cv.addEventListener("wheel",e=>{e.preventDefault();view.s=Math.max(.05,Math.min(400,view.s*(e.deltaY<0?1.2:1/1.2)));drawMap();},{passive:false});
 /* ---- Herramientas del mapa: Ver / + Vértice / Línea ---- */
-let mMode="ver",mDraft=[],mNewV=[];
+let mMode="ver",mDraft=[],mNewV=[],dragV=null,mLastMove=null;
 function nearPt(j,x,y){let best=-1,bd=24;j.pts.forEach((q,i)=>{const [a,b]=scr(loc(q));const d=Math.hypot(a-x,b-y);if(d<bd){bd=d;best=i;}});return best;}
 function screenToLatLon(x,y){const r=cv.getBoundingClientRect();return unloc(view.x+(x-r.width/2)/view.s,view.y-(y-r.height/2)/view.s);}
 function nextVName(j){let mx=0;j.pts.forEach(p=>{const m=/^V(\d+)$/i.exec(p.name);if(m)mx=Math.max(mx,+m[1]);});return "V"+(mx+1);}
@@ -772,10 +809,12 @@ function setMode(m){
   if(m!=="ver"&&!job()){addJob("Dibujo en mapa",[]);}
   mMode=m;mDraft=[];document.body.classList.toggle("editing",m!=="ver");
   document.querySelectorAll(".mtools button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.m===m));
-  $("mbar").hidden=m==="ver";$("mLegend").hidden=m!=="ver";$("mBtnsVtx").hidden=m!=="vtx";$("mBtnsLin").hidden=m!=="lin";
+  $("mbar").hidden=m==="ver";$("mLegend").hidden=m!=="ver";$("mBtnsVtx").hidden=m!=="vtx";$("mBtnsLin").hidden=m!=="lin";$("mBtnsEdit").hidden=m!=="edit";
   if(!view.ready)fit();
   mHint();render();}
 function mHint(){
+  $("mUndoM").disabled=!mLastMove;
+  if(mMode==="edit"){$("mHint").textContent="Toca un vértice o una línea para editarlo. Arrastra un vértice para moverlo.";return;}
   $("mHint").textContent=mMode==="vtx"?"Toca el mapa donde quieras un vértice nuevo. Para mover el mapa, arrástralo.":
     mDraft.length?`${mDraft.length} punto${mDraft.length===1?"":"s"}. Sigue tocando vértices o lugares del mapa, en orden.`:"Toca en orden los vértices de la línea. Si tocas un lugar vacío, se crea un vértice nuevo ahí.";
   $("mClose").disabled=mDraft.length<3;$("mDone").disabled=mDraft.length<2;$("mUndoL").disabled=!mDraft.length;$("mUndoV").disabled=!mNewV.length;}
@@ -791,6 +830,8 @@ function finishLine(closed){const j=job();const pts=mDraft.map(d=>j.pts.find(p=>
   if(pts.length<(closed?3:2))return;
   paths(j).push({id:uid(),name:pts.map(p=>p.name).join("-")+(closed?" (polígono)":""),c:pts.map(p=>[p.lat,p.lon]),closed,stakes:[]});
   j.lp=j.paths.length-1;j.ls=0;save();mDraft=[];toast(`${closed?"Polígono":"Línea"} creado. Ve a Líneas para replantearlo.`);mHint();render();}
+$("mUndoM").onclick=()=>{const j=job();if(!j||!mLastMove)return;const p=j.pts.find(q=>q.id===mLastMove.id);
+  if(p){moveVertexTo(j,p,mLastMove.orig);toast(`${p.name} regresó a su lugar`);}mLastMove=null;mHint();render();};
 $("mDone").onclick=()=>finishLine(false);
 $("mClose").onclick=()=>finishLine(true);
 function segAt(j,x,y){let best=null,bd=14;
@@ -799,6 +840,9 @@ function segAt(j,x,y){let best=null,bd=14;
     if(d<bd){bd=d;best={pi,i};}}});return best;}
 function tapMap(e){const j=job();if(!j)return;const r=cv.getBoundingClientRect();const x=e.clientX-r.left,y=e.clientY-r.top;
   const best=nearPt(j,x,y);
+  if(mMode==="edit"){
+    if(best>=0){openV(best);return;}
+    const s=segAt(j,x,y);if(s){j.lp=s.pi;j.ls=s.i;save();openL(s.pi);}return;}
   if(mMode==="vtx"){
     if(best>=0){toast(`Ya hay un vértice ahí: ${j.pts[best].name}`);return;}
     const p=newVertex(j,screenToLatLon(x,y),"Agregado en el mapa");mNewV.push(p.id);toast(`${p.name} agregado`);mHint();render();return;}
@@ -813,8 +857,11 @@ function tapMap(e){const j=job();if(!j)return;const r=cv.getBoundingClientRect()
 
 /* ================= Trabajo ================= */
 function renderJob(){
-  const sel=$("jobSel");sel.innerHTML=S.jobs.length?S.jobs.map(j=>`<option value="${j.id}" ${j.id===S.cur?"selected":""}>${esc(j.name)} (${j.pts.length})</option>`).join(""):'<option>Sin trabajos</option>';
-  sel.disabled=!S.jobs.length;$("delJob").hidden=!job();
+  const j=job(),sel=$("jobSel");
+  sel.innerHTML=S.jobs.map(x=>`<option value="${x.id}" ${x.id===S.cur?"selected":""}>${esc(x.name)} (${x.pts.length})</option>`).join("");
+  $("jSelRow").hidden=S.jobs.length<2;$("jEdit").hidden=!j;
+  $("jName").textContent=j?j.name:"Sin trabajo";
+  $("jStats").textContent=j?`${j.pts.length} vértice${j.pts.length===1?"":"s"} · ${j.pts.filter(p=>p.status==="ok").length} marcados · ${paths(j).length} línea${paths(j).length===1?"":"s"}`:"Importa un archivo o crea un trabajo vacío.";
   $("sZone").value=S.zone;$("sHemi").value=S.south?"S":"N";$("sDecl").value=S.decl;$("sTol").value=S.tol;$("sAvg").value=S.avg;
   $("sFull").checked=S.full!==false;$("sFullRow").hidden=!(window.AndroidBridge&&AndroidBridge.fullTrackingSupported&&AndroidBridge.fullTrackingSupported());
 }
@@ -838,15 +885,106 @@ function renderSats(){
   $("satHint").textContent=(sats.ft?"Seguimiento completo activo. ":"")+(l5?"Tu teléfono recibe doble frecuencia (L5). ":"")+
     "Otras apps suelen contar señales vistas, no satélites usados; compara con estos números.";
 }
-$("aFmt").onchange=e=>{const u=e.target.value==="utm";$("aL1").firstChild.textContent=u?"Este (m)":"Latitud";$("aL2").firstChild.textContent=u?"Norte (m)":"Longitud";};
-$("addBtn").onclick=()=>{
-  const a=parseFloat($("aX").value.replace(",",".")),b=parseFloat($("aY").value.replace(",","."));
-  if(isNaN(a)||isNaN(b)){toast("Escribe las dos coordenadas");return;}
-  const g=$("aFmt").value==="utm"?fromUTM(a,b,S.zone,S.south):{lat:a,lon:b};
-  if(Math.abs(g.lat)>90||Math.abs(g.lon)>180){toast("Coordenadas fuera de rango");return;}
+/* ================= Edición: trabajo, vértices y líneas ================= */
+function editor(title,body,btns,onOpen){const d=$("ed");$("edTitle").textContent=title;$("edBody").innerHTML=body;const bx=$("edBtns");bx.innerHTML="";
+  btns.forEach(b=>{const e=document.createElement("button");e.type="button";e.className="btn "+(b.cls||"");e.textContent=b.label;
+    e.onclick=async()=>{const r=await b.act();if(r!==false&&d.open)d.close();};bx.appendChild(e);});
+  if(!d.open)d.showModal();$("edTitle").tabIndex=-1;$("edTitle").focus();if(onOpen)onOpen();}
+const num=s=>parseFloat(String(s).trim().replace(",","."));
+const sameC=(c,o)=>Math.abs(c[0]-o.lat)<2e-7&&Math.abs(c[1]-o.lon)<2e-7;
+function usesOf(j,p){return (j.paths||[]).filter(pa=>pa.c.some(c=>sameC(c,p))).length;}
+/* reubica las estacas de una línea tras cambiar su forma */
+function reproject(j,pa){const pi=(j.paths||[]).indexOf(pa);if(pi<0||nSegs(pa)<1)return;
+  (pa.stakes||[]).forEach(s=>{let best=null;
+    for(let si=0;si<nSegs(pa);si++){const g=curSegOf(j,pi,si),q=rel(g,s);
+      const d=q.al<0?Math.hypot(q.al,q.rt):q.al>g.L?Math.hypot(q.al-g.L,q.rt):Math.abs(q.rt);
+      if(!best||d<best.d)best={d,si,q};}
+    s.seg=best.si;s.al=best.q.al;s.rt=best.q.rt;if(s.st!=null&&Math.abs(s.al-s.st)>Math.max(0.5,S.tol*2))s.st=null;});}
+/* mueve un vértice y arrastra con él las líneas que pasan por ese punto */
+function moveVertexTo(j,p,ll,live){const old={lat:p.lat,lon:p.lon},touched=new Set();
+  (j.paths||[]).forEach(pa=>pa.c.forEach(c=>{if(sameC(c,old)){c[0]=ll.lat;c[1]=ll.lon;touched.add(pa);}}));
+  (j.lines||[]).forEach(l=>l.forEach(c=>{if(sameC(c,old)){c[0]=ll.lat;c[1]=ll.lon;}}));
+  p.lat=ll.lat;p.lon=ll.lon;
+  if(!live){touched.forEach(pa=>reproject(j,pa));save();}}
+function deleteVertex(j,i){const p=j.pts[i];if(!p)return;
+  j.pts.splice(i,1);
+  (j.paths||[]).forEach(pa=>{const n=pa.c.length;pa.c=pa.c.filter(c=>!sameC(c,p));if(pa.c.length!==n){if(pa.closed&&pa.c.length<3)pa.closed=false;pa._chg=1;}});
+  j.paths=(j.paths||[]).filter(pa=>pa.c.length>=2);
+  j.paths.forEach(pa=>{if(pa._chg){delete pa._chg;reproject(j,pa);}});
+  if(j.lines){j.lines=j.lines.map(l=>l.filter(c=>!sameC(c,p)));}
+  if(j.tgt>=j.pts.length)j.tgt=Math.max(0,j.pts.length-1);if(j.paths&&!(j.lp<j.paths.length)){j.lp=0;j.ls=0;}
+  save();}
+function openV(i){
   let j=job();if(!j){addJob("Trabajo nuevo",[]);j=job();}
-  j.pts.push({id:uid(),name:$("aName").value.trim()||"P"+(j.pts.length+1),lat:g.lat,lon:g.lon,status:"pend",meas:null,note:""});
-  save();$("aName").value=$("aX").value=$("aY").value="";view.ready=false;toast("Vértice agregado");render();};
+  const p=i==null?null:j.pts[i],u=p?toUTM(p.lat,p.lon,S.zone):null,nu=p?usesOf(j,p):0;
+  const body=`<label class="f">Nombre<input id="eName" value="${esc(p?p.name:nextVName(j))}"></label>
+    <label class="f">Coordenadas<select id="eFmt" class="sel"><option value="utm">UTM zona ${S.zone} ${S.south?"Sur":"Norte"} (Este, Norte)</option><option value="ll">Latitud, longitud (grados)</option></select></label>
+    <div class="fgrid"><label class="f"><span id="eLa">Este (m)</span><input id="eA" inputmode="decimal" value="${p?u.E.toFixed(3):""}"></label>
+    <label class="f"><span id="eLb">Norte (m)</span><input id="eB" inputmode="decimal" value="${p?u.N.toFixed(3):""}"></label></div>
+    <label class="f">Nota<input id="eNote" value="${esc(p&&p.note||"")}"></label>
+    ${nu?`<p class="note">Este vértice está en ${nu} línea${nu===1?"":"s"}: si lo mueves, las líneas se mueven con él.</p>`:""}
+    ${p&&p.meas?`<p class="note">Ya está marcado en campo. Si cambias sus coordenadas, la diferencia con lo marcado se recalcula.</p>`:""}`;
+  const read=()=>{const a=num($("eA").value),b=num($("eB").value);if(isNaN(a)||isNaN(b))return null;
+    const g=$("eFmt").value==="utm"?fromUTM(a,b,S.zone,S.south):{lat:a,lon:b};return Math.abs(g.lat)<=90&&Math.abs(g.lon)<=180?g:null;};
+  const btns=[{label:p?"Guardar":"Agregar",cls:"okb",act:()=>{
+      const nm=$("eName").value.trim();if(!nm){toast("Escribe un nombre");return false;}
+      const g=read();if(!g){toast("Revisa las coordenadas");return false;}
+      if(j.pts.some(q=>q!==p&&q.name===nm))toast(`Aviso: ya hay otro vértice llamado ${nm}`);
+      if(p){const o=offset(p,g);if(Math.hypot(o.e,o.n)>0.0005)moveVertexTo(j,p,g);p.name=nm;p.note=$("eNote").value.trim();save();toast(`${nm} guardado`);}
+      else{j.pts.push({id:uid(),name:nm,lat:g.lat,lon:g.lon,status:"pend",meas:null,note:$("eNote").value.trim()});save();view.ready=false;toast(`${nm} agregado`);}
+      render();}},
+    {label:"Cancelar",act:()=>{}}];
+  if(p){
+    btns.push({label:"Mover en el mapa",cls:p.meas?"":"wide",act:()=>{j.tgt=i;save();show("vMap");setMode("edit");toast(`Arrastra ${p.name} a su nueva posición`);}});
+    if(p.meas)btns.push({label:"Quitar marcado",act:()=>{p.meas=null;p.status="pend";save();toast(`${p.name} vuelve a pendiente`);render();}});
+    btns.push({label:"Borrar vértice",cls:"danger wide",act:async()=>{$("ed").close();
+      if(!(await ask(`¿Borrar ${p.name}?`+(nu?` También se quita de ${nu} línea${nu===1?"":"s"}.`:"")+(p.meas?" Se pierde lo marcado.":""))))return;
+      deleteVertex(j,j.pts.indexOf(p));toast(`${p.name} borrado`);render();}});
+  }
+  editor(p?`Editar ${p.name}`:"Nuevo vértice",body,btns,()=>{let f="utm";
+    $("eFmt").onchange=e=>{const a=num($("eA").value),b=num($("eB").value),nf=e.target.value;
+      if(!isNaN(a)&&!isNaN(b)){const g=f==="utm"?fromUTM(a,b,S.zone,S.south):{lat:a,lon:b};
+        if(nf==="utm"){const t=toUTM(g.lat,g.lon,S.zone);$("eA").value=t.E.toFixed(3);$("eB").value=t.N.toFixed(3);}else{$("eA").value=g.lat.toFixed(8);$("eB").value=g.lon.toFixed(8);}}
+      f=nf;$("eLa").textContent=nf==="utm"?"Este (m)":"Latitud";$("eLb").textContent=nf==="utm"?"Norte (m)":"Longitud";};});
+}
+$("pAdd").onclick=()=>openV(null);
+function openL(pi){const j=job();if(!j)return;const pa=paths(j)[pi];if(!pa)return;
+  const dr={c:pa.c.map(c=>c.slice()),closed:pa.closed};
+  const nameOf=c=>vname(j,c)||`(${c[0].toFixed(6)}, ${c[1].toFixed(6)})`;
+  const body=`<label class="f">Nombre<input id="lnName" value="${esc(pa.name)}"></label>
+    <label class="chk"><input type="checkbox" id="lnClosed" ${pa.closed?"checked":""}>Polígono cerrado (regresa al primer punto)</label>
+    <div><div class="note" style="margin-bottom:6px">Puntos en orden. Toca ✕ para quitar uno; abajo agregas otro al final.</div><ul class="elist" id="lnList"></ul></div>
+    <div class="row" style="flex-wrap:nowrap"><select id="lnAddV" class="sel" style="min-width:0"><option value="">Vértice…</option>${j.pts.map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join("")}</select><button type="button" class="btn sm" id="lnAdd">Agregar</button></div>
+    <p class="note" id="lnInfo"></p>`;
+  const list=()=>{$("lnList").innerHTML=dr.c.map((c,k)=>`<li><span>${k+1}. ${esc(nameOf(c))}</span><button type="button" data-k="${k}" aria-label="Quitar punto">✕</button></li>`).join("");
+    $("lnList").querySelectorAll("button[data-k]").forEach(b=>b.onclick=()=>{if(dr.c.length<=2){toast("Una línea necesita al menos 2 puntos");return;}dr.c.splice(+b.dataset.k,1);if(dr.c.length<3){dr.closed=false;$("lnClosed").checked=false;}list();});
+    const L=dr.c.reduce((s,c,k)=>k?s+distBear({lat:dr.c[k-1][0],lon:dr.c[k-1][1]},{lat:c[0],lon:c[1]}).d:0,0)+(dr.closed&&dr.c.length>2?distBear({lat:dr.c[dr.c.length-1][0],lon:dr.c[dr.c.length-1][1]},{lat:dr.c[0][0],lon:dr.c[0][1]}).d:0);
+    $("lnInfo").textContent=`${dr.closed?"Perímetro":"Longitud"}: ${L.toFixed(2)} m · ${(pa.stakes||[]).length} estacas registradas`;};
+  const geomChanged=()=>dr.closed!==pa.closed||JSON.stringify(dr.c)!==JSON.stringify(pa.c);
+  const ns=(pa.stakes||[]).length;
+  const btns=[{label:"Guardar",cls:"okb",act:()=>{const nm=$("lnName").value.trim();if(!nm){toast("Escribe un nombre");return false;}
+      const g=geomChanged();pa.name=nm;if(g){pa.c=dr.c;pa.closed=dr.closed;j.ls=0;reproject(j,pa);}save();toast("Línea guardada");render();}},
+    {label:"Cancelar",act:()=>{}},
+    {label:"Invertir sentido",act:()=>{dr.c.reverse();list();toast("Sentido invertido; toca Guardar");return false;}},
+    {label:`Borrar estacas (${ns})`,act:async()=>{if(!ns){toast("No hay estacas");return false;}$("ed").close();
+      if(!(await ask(`¿Borrar las ${ns} estacas registradas en "${pa.name}"?`)))return;pa.stakes=[];save();toast("Estacas borradas");render();}},
+    {label:"Borrar línea",cls:"danger wide",act:async()=>{$("ed").close();
+      if(!(await ask(`¿Borrar "${pa.name}" y sus ${ns} estacas? Los vértices no se borran.`)))return;
+      j.paths.splice(j.paths.indexOf(pa),1);j.lp=0;j.ls=0;save();toast("Línea borrada");render();}}];
+  editor(`Editar línea`,body,btns,()=>{list();
+    $("lnClosed").onchange=e=>{if(e.target.checked&&dr.c.length<3){e.target.checked=false;toast("Un polígono necesita al menos 3 puntos");return;}dr.closed=e.target.checked;list();};
+    $("lnAdd").onclick=()=>{const p=j.pts.find(q=>q.id===$("lnAddV").value);if(!p)return;dr.c.push([p.lat,p.lon]);$("lnAddV").value="";list();};});
+}
+function openJ(){const j=job();if(!j)return;
+  editor("Editar trabajo",`<label class="f">Nombre del trabajo<input id="jnName" value="${esc(j.name)}"></label>
+    <p class="note">${j.pts.length} vértice${j.pts.length===1?"":"s"} · ${paths(j).length} línea${paths(j).length===1?"":"s"} · creado el ${new Date(j.created).toLocaleDateString("es-MX")}</p>`,
+  [{label:"Guardar",cls:"okb",act:()=>{const nm=$("jnName").value.trim();if(!nm){toast("Escribe un nombre");return false;}j.name=nm;save();toast("Trabajo guardado");render();}},
+   {label:"Cancelar",act:()=>{}},
+   {label:"Borrar trabajo",cls:"danger wide",act:async()=>{$("ed").close();
+     if(!(await ask(`¿Borrar "${j.name}" y todo lo marcado en él? No se puede deshacer.`)))return;
+     S.jobs=S.jobs.filter(x=>x!==j);S.cur=S.jobs.length?S.jobs[S.jobs.length-1].id:null;view.ready=false;origin=null;save();toast("Trabajo borrado");render();}}]);}
+$("jEdit").onclick=openJ;
+$("newJob").onclick=()=>{addJob("Trabajo "+new Date().toLocaleDateString("es-MX"),[]);view.ready=false;origin=null;render();openJ();};
 $("demoBtn").onclick=()=>{
   if(!("geolocation" in navigator)){toast("Sin GPS");return;}
   toast("Buscando tu posición…");
@@ -861,9 +999,6 @@ $("demoBtn").onclick=()=>{
     view.ready=false;startGPS();toast("Ejemplo creado: 6 vértices junto a ti");show("vGuide");
   },()=>toast("Permite la ubicación para crear el ejemplo"),{enableHighAccuracy:true,timeout:20000});
 };
-$("delJob").onclick=async()=>{const j=job();if(!j)return;
-  if(!(await ask(`¿Borrar "${j.name}" y todo lo marcado en él? No se puede deshacer.`)))return;
-  S.jobs=S.jobs.filter(x=>x!==j);S.cur=S.jobs.length?S.jobs[S.jobs.length-1].id:null;view.ready=false;origin=null;save();toast("Trabajo borrado");render();};
 async function deliver(name,text,type){
   if(window.AndroidBridge){AndroidBridge.saveFile(name,text,type);return;}
   const file=new File([text],name,{type});
@@ -942,9 +1077,7 @@ $("lCreate").onclick=()=>{const j=job();if(!j)return;
   const closed=$("lClosed").checked&&pts.length>2;
   paths(j).push({id:uid(),name:pts.map(p=>p.name).join("-")+(closed?" (polígono)":""),c:pts.map(p=>[p.lat,p.lon]),closed,stakes:[]});
   j.lp=j.paths.length-1;j.ls=0;lSeqIds=[];$("lClosed").checked=false;save();toast("Línea creada");render();};
-$("lDel").onclick=async()=>{const j=job();if(!j||!paths(j).length)return;const p=j.paths[j.lp];
-  if(!(await ask(`¿Borrar "${p.name}" y sus ${(p.stakes||[]).length} estacas registradas?`)))return;
-  j.paths.splice(j.lp,1);j.lp=0;j.ls=0;save();toast("Línea borrada");render();};
+$("lEdit").onclick=()=>{const j=job();if(j&&paths(j).length)openL(j.lp);};
 
 const lcv=$("lcv"),lx=lcv.getContext("2d");
 function drawLine(sg,q,st){
@@ -983,7 +1116,7 @@ function renderLines(){
   const j=job();$("lGps").textContent=watchId===null?"Activar GPS":"Apagar GPS";$("lInt").value=S.lint;
   const ps=j?paths(j):[];
   $("lPath").innerHTML=ps.length?ps.map((p,i)=>`<option value="${i}" ${i===j.lp?"selected":""}>${esc(p.name)} (${nSegs(p)} tramo${nSegs(p)===1?"":"s"})</option>`).join(""):'<option>Sin líneas</option>';
-  $("lPath").disabled=!ps.length;$("lDel").hidden=!ps.length;
+  $("lPath").disabled=!ps.length;$("lEdit").hidden=!ps.length;
   $("lVtx").innerHTML=j&&j.pts.length?'<option value="">Vértice…</option>'+j.pts.map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join(""):'<option value="">Sin vértices</option>';
   $("lSeq").textContent=lSeqIds.length&&j?lSeqIds.map(id=>(j.pts.find(p=>p.id===id)||{}).name).join(" → "):"Elige los vértices en orden.";
   const sg=j&&curSeg(j);
