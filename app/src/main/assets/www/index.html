@@ -26,6 +26,7 @@
   --flag:#ff7a2e; --ok:#51cf66; --warn:#fcc419; --bad:#ff6b6b; --you:#4dabf7;
   --bar:#0a1116; --barink:#e8eef0; color-scheme:dark}}
 *{box-sizing:border-box}
+[hidden]{display:none!important}
 html,body{height:100%;margin:0}
 body{background:var(--bg);color:var(--ink);font:15px/1.4 var(--sans);display:flex;flex-direction:column;overflow:hidden;-webkit-tap-highlight-color:transparent}
 button,input,select{font:inherit;color:inherit}
@@ -84,6 +85,12 @@ nav button[aria-current="true"]{color:var(--flag);font-weight:700}
 .mapbtns{position:absolute;right:max(12px,env(safe-area-inset-right,0px));top:12px;display:flex;flex-direction:column;gap:8px}
 .mapbtns button{width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--panel);font-weight:700}
 .mapbtns button[aria-pressed="true"]{background:var(--flag);color:#fff;border-color:transparent}
+.mtools{position:absolute;left:max(12px,env(safe-area-inset-left,0px));top:12px;display:flex;gap:6px;flex-wrap:wrap;max-width:calc(100% - 84px)}
+.mtools button{height:40px;padding:0 12px;border-radius:20px;border:1px solid var(--line);background:var(--panel);font-weight:700;font-size:13px}
+.mtools button[aria-pressed="true"]{background:var(--bar);color:var(--barink);border-color:transparent}
+.mbar{position:absolute;left:max(12px,env(safe-area-inset-left,0px));right:max(12px,env(safe-area-inset-right,0px));bottom:12px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px;display:grid;gap:8px}
+.mbar p{margin:0;font-size:13px;color:var(--mute)}
+.mbar .row button{flex:1 1 0;padding:11px 8px;font-size:14px}
 .legend{position:absolute;left:max(12px,env(safe-area-inset-left,0px));bottom:12px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:6px 10px;font-size:12px;display:flex;gap:12px}
 .legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px;vertical-align:-1px}
 
@@ -133,6 +140,7 @@ label.f input,label.f select{padding:11px 12px;border-radius:10px;border:1px sol
 .chk input{width:20px;height:20px}
 #toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--bar);color:var(--barink);padding:10px 16px;border-radius:12px;font-weight:600;max-width:90vw;opacity:0;pointer-events:none;transition:opacity .25s;z-index:20}
 #toast.show{opacity:1}
+body.editing #toast{bottom:calc(210px + env(safe-area-inset-bottom,0px))}
 dialog{border:1px solid var(--line);border-radius:16px;background:var(--panel);color:var(--ink);max-width:min(92vw,420px);padding:18px}
 dialog::backdrop{background:rgba(0,0,0,.45)}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -188,6 +196,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
     </div>
     <div class="card"><h3>Comprobar con cinta</h3><div class="tape" id="tapeBox"><span class="note">Sin vértices cercanos.</span></div></div>
     <div class="card" id="measCard" hidden><h3>Registro de campo</h3><div class="meas" id="measTxt"></div></div>
+    <div class="card" id="satCard" hidden><h3>Satélites</h3><div class="tape" id="satBox"></div><p class="note" id="satHint" style="margin-top:8px"></p></div>
   </section>
 
   <!-- LÍNEAS -->
@@ -243,7 +252,17 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
       <button id="fitBtn" aria-label="Ver todo">⤢</button>
       <button id="meBtn" aria-label="Centrar en mí">◎</button>
     </div>
-    <div class="legend"><span><i style="background:var(--flag)"></i>Pendiente</span><span><i style="background:var(--ok)"></i>Marcado</span><span><i style="background:var(--you)"></i>Tú</span></div>
+    <div class="mtools" role="group" aria-label="Herramientas del mapa">
+      <button data-m="ver" aria-pressed="true">Ver</button>
+      <button data-m="vtx" aria-pressed="false">+ Vértice</button>
+      <button data-m="lin" aria-pressed="false">Línea</button>
+    </div>
+    <div class="mbar" id="mbar" hidden>
+      <p id="mHint"></p>
+      <div class="row" id="mBtnsVtx"><button class="btn" id="mHere">Vértice en mi posición</button><button class="btn" id="mUndoV">Deshacer</button></div>
+      <div class="row" id="mBtnsLin"><button class="btn" id="mUndoL">Deshacer</button><button class="btn" id="mClose">Cerrar polígono</button><button class="btn okb" id="mDone">Terminar</button></div>
+    </div>
+    <div class="legend" id="mLegend"><span><i style="background:var(--flag)"></i>Pendiente</span><span><i style="background:var(--ok)"></i>Marcado</span><span><i style="background:var(--you)"></i>Tú</span></div>
   </section>
 
   <!-- PUNTOS -->
@@ -310,6 +329,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
           <label class="f">Tolerancia "AQUÍ" (m)<input id="sTol" type="number" step="0.1" min="0.1" inputmode="decimal"></label>
         </div>
         <label class="f">Segundos para promediar<input id="sAvg" type="number" min="3" max="120" inputmode="numeric"></label>
+        <label class="chk" id="sFullRow"><input type="checkbox" id="sFull">Seguimiento completo del GPS: lecturas a ritmo constante y más estables, gasta más batería (Android 12 o más nuevo)</label>
       </div>
 
       <div class="card help">
@@ -492,12 +512,13 @@ function onFix(f){
 }
 /* Lecturas directas del receptor GPS del teléfono (app Android) */
 window.__nativeFix=function(lat,lon,acc,hd,spd,t){onFix({lat,lon,acc,hd:hd<0?null:hd,spd:spd<0?null:spd,t});};
-window.__nativeSats=function(u,v){sats={u,v};};
+/* u/v = señales usadas/vistas; det = [vistos,usados,señales L5] por constelación; uu/vu = satélites distintos; ft = seguimiento completo activo */
+window.__nativeSats=function(u,v,det,uu,vu,ft){sats={u,v,det,uu:uu??u,vu:vu??v,ft:!!ft};};
 window.__nativeErr=function(m){toast(m);};
 setInterval(()=>{if(watchId!==null&&gps&&Date.now()-lastRecv>4000)render();},1000);
 function startGPS(){
   if(watchId!==null)return;
-  if(window.AndroidBridge&&AndroidBridge.startGps){watchId="native";AndroidBridge.startGps();S.gpsOn=true;save();startCompass();render();return;}
+  if(window.AndroidBridge&&AndroidBridge.startGps){watchId="native";if(AndroidBridge.setFullTracking)AndroidBridge.setFullTracking(S.full!==false);AndroidBridge.startGps();S.gpsOn=true;save();startCompass();render();return;}
   if(!("geolocation" in navigator)){toast("Este navegador no tiene GPS");return;}
   watchId=navigator.geolocation.watchPosition(p=>{
     onFix({lat:p.coords.latitude,lon:p.coords.longitude,acc:p.coords.accuracy,hd:p.coords.heading,spd:p.coords.speed,t:p.timestamp});
@@ -627,7 +648,9 @@ function sizeMap(){const r=cv.getBoundingClientRect(),d=devicePixelRatio||1;cv.w
 addEventListener("resize",()=>{if(curView==="vMap"){sizeMap();drawMap();}});
 function loc(p){const o=offset(origin,p);return [o.e,o.n];}
 function scr([e,n]){const r=cv.getBoundingClientRect();return [r.width/2+(e-view.x)*view.s,r.height/2-(n-view.y)*view.s];}
-function fit(){const j=job();const r=cv.getBoundingClientRect();if(!j||!j.pts.length||!r.width){view.ready=false;return;}
+function fit(){const j=job();const r=cv.getBoundingClientRect();
+  if(j&&!j.pts.length&&gps&&r.width){origin={lat:gps.lat,lon:gps.lon};view={x:0,y:0,s:4,ready:true};drawMap();return;}
+  if(!j||!j.pts.length||!r.width){view.ready=false;return;}
   origin={lat:j.pts[0].lat,lon:j.pts[0].lon};const L=j.pts.map(loc);j.lines.forEach(l=>l.forEach(c=>L.push(loc({lat:c[0],lon:c[1]}))));
   const xs=L.map(a=>a[0]),ys=L.map(a=>a[1]);const w=Math.max(10,Math.max(...xs)-Math.min(...xs)),h=Math.max(10,Math.max(...ys)-Math.min(...ys));
   view={x:(Math.max(...xs)+Math.min(...xs))/2,y:(Math.max(...ys)+Math.min(...ys))/2,s:Math.min((r.width-60)/w,(r.height-110)/h),ready:true};drawMap();}
@@ -685,13 +708,21 @@ $("satSave").onclick=async()=>{
 };
 function drawMap(){
   const r=cv.getBoundingClientRect();cx.clearRect(0,0,r.width,r.height);const j=job();
-  if(!j||!j.pts.length||!view.ready){cx.fillStyle=css("--mute");cx.font="15px system-ui";cx.textAlign="center";cx.fillText("Sin vértices para mostrar",r.width/2,r.height/2);return;}
+  if(!j||!view.ready||(!j.pts.length&&!origin)){cx.fillStyle=css("--mute");cx.font="15px system-ui";cx.textAlign="center";cx.fillText(mMode==="ver"?"Sin vértices para mostrar":"Activa el GPS para ubicar el mapa",r.width/2,r.height/2);return;}
   if(!origin)origin={lat:j.pts[0].lat,lon:j.pts[0].lon};
   const sat=!!S.sat;
   if(sat){drawSat(r);cx.shadowColor="rgba(0,0,0,.85)";cx.shadowBlur=4;}
   const ink=sat?"#ffffff":css("--ink"),mute=sat?"rgba(255,255,255,.9)":css("--mute"),flag=css("--flag"),ok=css("--ok"),you=css("--you"),line=css("--line");
   cx.lineWidth=sat?2:1.5;cx.strokeStyle=mute;
   j.lines.forEach(l=>{cx.beginPath();l.forEach((c,i)=>{const [x,y]=scr(loc({lat:c[0],lon:c[1]}));i?cx.lineTo(x,y):cx.moveTo(x,y);});cx.stroke();});
+  (j.paths||[]).forEach(pa=>{cx.strokeStyle=mute;cx.lineWidth=sat?2:1.5;cx.beginPath();
+    pa.c.forEach((c,i)=>{const [x,y]=scr(loc({lat:c[0],lon:c[1]}));i?cx.lineTo(x,y):cx.moveTo(x,y);});if(pa.closed)cx.closePath();cx.stroke();});
+  if(mMode==="lin"&&mDraft.length){ // línea que se está dibujando
+    cx.strokeStyle=flag;cx.lineWidth=3;cx.setLineDash([8,5]);cx.beginPath();
+    mDraft.forEach((d,i)=>{const q=j.pts.find(p=>p.id===d.id);if(!q)return;const [x,y]=scr(loc(q));i?cx.lineTo(x,y):cx.moveTo(x,y);});cx.stroke();cx.setLineDash([]);
+    mDraft.forEach((d,i)=>{const q=j.pts.find(p=>p.id===d.id);if(!q)return;const [x,y]=scr(loc(q));
+      cx.fillStyle=flag;cx.beginPath();cx.arc(x,y,10,0,7);cx.fill();cx.fillStyle="#fff";cx.font="700 11px system-ui";cx.textAlign="center";cx.textBaseline="middle";cx.fillText(i+1,x,y+.5);});
+    cx.textBaseline="alphabetic";}
   const sg=j.paths&&j.paths.length?curSeg(j):null;
   if(sg){ // línea en replanteo: otras líneas creadas, tramo activo y estacas
     cx.strokeStyle=mute;cx.setLineDash([4,4]);cx.lineWidth=1.5;
@@ -713,12 +744,12 @@ function drawMap(){
     if(heading!=null){cx.save();cx.translate(x,y);cx.rotate(heading*D2R);cx.fillStyle=you;cx.globalAlpha=.5;cx.beginPath();cx.moveTo(0,0);cx.arc(0,0,30,-Math.PI/2-.4,-Math.PI/2+.4);cx.fill();cx.restore();cx.globalAlpha=1;}
     cx.fillStyle=you;cx.strokeStyle="#fff";cx.lineWidth=2.5;cx.beginPath();cx.arc(x,y,7,0,7);cx.fill();cx.stroke();}
   // barra de escala
-  const nice=[1,2,5,10,20,50,100,200,500];let m=nice.find(v=>v*view.s>=70)||1000;const bw=m*view.s;const bx=r.width-bw-16,by=r.height-62;
+  const nice=[1,2,5,10,20,50,100,200,500];let m=nice.find(v=>v*view.s>=70)||1000;const bw=m*view.s;const bx=r.width-bw-16,by=r.height-(mMode==="ver"?62:150);
   cx.strokeStyle=ink;cx.lineWidth=2;cx.beginPath();cx.moveTo(bx,by-5);cx.lineTo(bx,by);cx.lineTo(bx+bw,by);cx.lineTo(bx+bw,by-5);cx.stroke();
   cx.fillStyle=ink;cx.textAlign="center";cx.fillText(m+" m",bx+bw/2,by-8);
   // norte
   cx.textAlign="center";cx.font="700 14px system-ui";cx.fillText("N ↑",30,26);
-  if(sat){cx.font="10px system-ui";cx.textAlign="right";cx.fillText("Imagen: Esri, Maxar, Earthstar Geographics",r.width-10,r.height-90);}
+  if(sat){cx.font="10px system-ui";cx.textAlign="right";cx.fillText("Imagen: Esri, Maxar, Earthstar Geographics",r.width-10,by-26);}
   cx.shadowBlur=0;cx.shadowColor="transparent";
 }
 const ptrs=new Map();let pinch=null,moved=0;
@@ -731,15 +762,61 @@ cv.addEventListener("pointermove",e=>{if(!ptrs.has(e.pointerId))return;const pre
 function up(e){if(ptrs.size===1&&moved<8)tapMap(e);ptrs.delete(e.pointerId);if(ptrs.size<2)pinch=null;}
 cv.addEventListener("pointerup",up);cv.addEventListener("pointercancel",e=>{ptrs.delete(e.pointerId);pinch=null;});
 cv.addEventListener("wheel",e=>{e.preventDefault();view.s=Math.max(.05,Math.min(400,view.s*(e.deltaY<0?1.2:1/1.2)));drawMap();},{passive:false});
+/* ---- Herramientas del mapa: Ver / + Vértice / Línea ---- */
+let mMode="ver",mDraft=[],mNewV=[];
+function nearPt(j,x,y){let best=-1,bd=24;j.pts.forEach((q,i)=>{const [a,b]=scr(loc(q));const d=Math.hypot(a-x,b-y);if(d<bd){bd=d;best=i;}});return best;}
+function screenToLatLon(x,y){const r=cv.getBoundingClientRect();return unloc(view.x+(x-r.width/2)/view.s,view.y-(y-r.height/2)/view.s);}
+function nextVName(j){let mx=0;j.pts.forEach(p=>{const m=/^V(\d+)$/i.exec(p.name);if(m)mx=Math.max(mx,+m[1]);});return "V"+(mx+1);}
+function newVertex(j,ll,note){const p={id:uid(),name:nextVName(j),lat:ll.lat,lon:ll.lon,status:"pend",meas:null,note};j.pts.push(p);save();return p;}
+function setMode(m){
+  if(m!=="ver"&&!job()){addJob("Dibujo en mapa",[]);}
+  mMode=m;mDraft=[];document.body.classList.toggle("editing",m!=="ver");
+  document.querySelectorAll(".mtools button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.m===m));
+  $("mbar").hidden=m==="ver";$("mLegend").hidden=m!=="ver";$("mBtnsVtx").hidden=m!=="vtx";$("mBtnsLin").hidden=m!=="lin";
+  if(!view.ready)fit();
+  mHint();render();}
+function mHint(){
+  $("mHint").textContent=mMode==="vtx"?"Toca el mapa donde quieras un vértice nuevo. Para mover el mapa, arrástralo.":
+    mDraft.length?`${mDraft.length} punto${mDraft.length===1?"":"s"}. Sigue tocando vértices o lugares del mapa, en orden.`:"Toca en orden los vértices de la línea. Si tocas un lugar vacío, se crea un vértice nuevo ahí.";
+  $("mClose").disabled=mDraft.length<3;$("mDone").disabled=mDraft.length<2;$("mUndoL").disabled=!mDraft.length;$("mUndoV").disabled=!mNewV.length;}
+document.querySelectorAll(".mtools button").forEach(b=>b.onclick=()=>setMode(b.dataset.m));
+$("mHere").onclick=()=>{const j=job();if(!gps){toast(watchId===null?"Activa el GPS primero":"Esperando señal GPS");if(watchId===null)startGPS();return;}
+  const p=newVertex(j,{lat:gps.lat,lon:gps.lon},`Agregado en mi posición (±${gps.acc.toFixed(1)} m)`);mNewV.push(p.id);
+  if(!view.ready)fit();toast(`${p.name} agregado en tu posición`);mHint();render();};
+$("mUndoV").onclick=()=>{const j=job(),id=mNewV.pop();if(!j||!id)return;const p=j.pts.find(q=>q.id===id);
+  if(p&&!p.meas){j.pts=j.pts.filter(q=>q.id!==id);if(j.tgt>=j.pts.length)j.tgt=0;save();toast(`${p.name} quitado`);}mHint();render();};
+$("mUndoL").onclick=()=>{const j=job(),d=mDraft.pop();if(!j||!d)return;
+  if(d.created&&!mDraft.some(x=>x.id===d.id)){j.pts=j.pts.filter(q=>q.id!==d.id);save();}mHint();render();};
+function finishLine(closed){const j=job();const pts=mDraft.map(d=>j.pts.find(p=>p.id===d.id)).filter(Boolean);
+  if(pts.length<(closed?3:2))return;
+  paths(j).push({id:uid(),name:pts.map(p=>p.name).join("-")+(closed?" (polígono)":""),c:pts.map(p=>[p.lat,p.lon]),closed,stakes:[]});
+  j.lp=j.paths.length-1;j.ls=0;save();mDraft=[];toast(`${closed?"Polígono":"Línea"} creado. Ve a Líneas para replantearlo.`);mHint();render();}
+$("mDone").onclick=()=>finishLine(false);
+$("mClose").onclick=()=>finishLine(true);
+function segAt(j,x,y){let best=null,bd=14;
+  (j.paths||[]).forEach((pa,pi)=>{const n=nSegs(pa);for(let i=0;i<n;i++){const a=scr(loc({lat:pa.c[i][0],lon:pa.c[i][1]})),c=pa.c[(i+1)%pa.c.length],b=scr(loc({lat:c[0],lon:c[1]}));
+    const vx=b[0]-a[0],vy=b[1]-a[1],L2=vx*vx+vy*vy||1,t=Math.max(0,Math.min(1,((x-a[0])*vx+(y-a[1])*vy)/L2)),d=Math.hypot(a[0]+t*vx-x,a[1]+t*vy-y);
+    if(d<bd){bd=d;best={pi,i};}}});return best;}
 function tapMap(e){const j=job();if(!j)return;const r=cv.getBoundingClientRect();const x=e.clientX-r.left,y=e.clientY-r.top;
-  let best=-1,bd=24;j.pts.forEach((q,i)=>{const [a,b]=scr(loc(q));const d=Math.hypot(a-x,b-y);if(d<bd){bd=d;best=i;}});
-  if(best>=0){j.tgt=best;save();toast(`Objetivo: ${j.pts[best].name}`);drawMap();}}
+  const best=nearPt(j,x,y);
+  if(mMode==="vtx"){
+    if(best>=0){toast(`Ya hay un vértice ahí: ${j.pts[best].name}`);return;}
+    const p=newVertex(j,screenToLatLon(x,y),"Agregado en el mapa");mNewV.push(p.id);toast(`${p.name} agregado`);mHint();render();return;}
+  if(mMode==="lin"){
+    let id,created=false;
+    if(best>=0)id=j.pts[best].id;else{const p=newVertex(j,screenToLatLon(x,y),"Agregado al dibujar una línea");id=p.id;created=true;}
+    if(mDraft.length&&mDraft[mDraft.length-1].id===id)return;
+    mDraft.push({id,created});mHint();render();return;}
+  if(best>=0){j.tgt=best;save();toast(`Objetivo: ${j.pts[best].name}`);drawMap();return;}
+  const sgh=segAt(j,x,y);
+  if(sgh){j.lp=sgh.pi;j.ls=sgh.i;save();const g=curSeg(j);toast(`Tramo ${g.na} → ${g.nb} listo en Líneas`);drawMap();}}
 
 /* ================= Trabajo ================= */
 function renderJob(){
   const sel=$("jobSel");sel.innerHTML=S.jobs.length?S.jobs.map(j=>`<option value="${j.id}" ${j.id===S.cur?"selected":""}>${esc(j.name)} (${j.pts.length})</option>`).join(""):'<option>Sin trabajos</option>';
   sel.disabled=!S.jobs.length;$("delJob").hidden=!job();
   $("sZone").value=S.zone;$("sHemi").value=S.south?"S":"N";$("sDecl").value=S.decl;$("sTol").value=S.tol;$("sAvg").value=S.avg;
+  $("sFull").checked=S.full!==false;$("sFullRow").hidden=!(window.AndroidBridge&&AndroidBridge.fullTrackingSupported&&AndroidBridge.fullTrackingSupported());
 }
 $("jobSel").onchange=e=>{S.cur=e.target.value;view.ready=false;origin=null;save();render();};
 $("sZone").onchange=e=>{S.zone=Math.min(60,Math.max(1,parseInt(e.target.value)||13));save();render();};
@@ -747,6 +824,20 @@ $("sHemi").onchange=e=>{S.south=e.target.value==="S";save();};
 $("sDecl").onchange=e=>{S.decl=parseFloat(e.target.value)||0;save();};
 $("sTol").onchange=e=>{S.tol=Math.max(.1,parseFloat(e.target.value)||.6);save();render();};
 $("sAvg").onchange=e=>{S.avg=Math.min(120,Math.max(3,parseInt(e.target.value)||15));save();};
+$("sFull").onchange=e=>{S.full=e.target.checked;save();if(window.AndroidBridge&&AndroidBridge.setFullTracking)AndroidBridge.setFullTracking(S.full);
+  toast(S.full?"Seguimiento completo activado":"Seguimiento completo desactivado");};
+const CONS=["Otros","GPS","SBAS","GLONASS","QZSS","BeiDou","Galileo","NavIC"];
+function renderSats(){
+  const c=$("satCard");if(!sats||watchId===null){c.hidden=true;return;}c.hidden=false;
+  const rows=[`<div><span><b>Usando</b></span><span>${sats.uu} de ${sats.vu} satélites</span></div>`];
+  if(sats.v!==sats.vu)rows.push(`<div><span>Señales (L1 + L5)</span><span>${sats.u} de ${sats.v}</span></div>`);
+  if(sats.det)sats.det.forEach((d,k)=>{if(d[0]>0)rows.push(`<div><span>${CONS[k]}${d[2]?' <small style="color:var(--ok)">L5</small>':""}</span><span>${d[1]} de ${d[0]}</span></div>`);});
+  if(ivl)rows.push(`<div><span>Actualización</span><span>c/${ivl.toFixed(1)} s (${(1/ivl).toFixed(1)} Hz)</span></div>`);
+  $("satBox").innerHTML=rows.join("");
+  const l5=sats.det&&sats.det.some(d=>d[2]>0);
+  $("satHint").textContent=(sats.ft?"Seguimiento completo activo. ":"")+(l5?"Tu teléfono recibe doble frecuencia (L5). ":"")+
+    "Otras apps suelen contar señales vistas, no satélites usados; compara con estos números.";
+}
 $("aFmt").onchange=e=>{const u=e.target.value==="utm";$("aL1").firstChild.textContent=u?"Este (m)":"Latitud";$("aL2").firstChild.textContent=u?"Norte (m)":"Longitud";};
 $("addBtn").onclick=()=>{
   const a=parseFloat($("aX").value.replace(",",".")),b=parseFloat($("aY").value.replace(",","."));
@@ -935,7 +1026,8 @@ function render(){
   const ch=$("gpsChip");ch.className="chip"+(gps?(gps.acc<=3?" good":gps.acc<=8?" mid":" poor"):"");
   const stale=gps&&Date.now()-lastRecv>4000;
   if(stale)ch.className="chip poor";
-  ch.lastElementChild.textContent=watchId===null?"GPS apagado":!gps?(sats?`Buscando… ${sats.u}/${sats.v} sat`:"Buscando…"):stale?`Sin señal ${Math.round((Date.now()-lastRecv)/1000)} s`:`±${gps.acc.toFixed(1)} m`+(sats?` · ${sats.u} sat`:"");
+  ch.lastElementChild.textContent=watchId===null?"GPS apagado":!gps?(sats?`Buscando… ${sats.uu}/${sats.vu} sat`:"Buscando…"):stale?`Sin señal ${Math.round((Date.now()-lastRecv)/1000)} s`:`±${gps.acc.toFixed(1)} m`+(sats?` · ${sats.uu}/${sats.vu} sat`:"");
+  if(curView==="vGuide")renderSats();
   if(curView==="vGuide")renderGuide();
   else if(curView==="vList")renderList();
   else if(curView==="vMap"){if(!view.ready)fit();else drawMap();}
