@@ -4,11 +4,14 @@ import android.Manifest;
 import android.app.Activity;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.location.GnssMeasurementRequest;
+import android.location.GnssMeasurementsEvent;
 import android.location.GnssStatus;
 import android.location.Location;
 import android.location.LocationListener;
 import android.location.LocationManager;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Looper;
 import android.view.WindowManager;
@@ -77,14 +80,64 @@ public class MainActivity extends Activity {
         }
     };
 
+    /*
+     * Satélites: cuenta señales y satélites distintos (un satélite de doble frecuencia
+     * aparece dos veces, una en L1 y otra en L5), y los separa por constelación:
+     * 0 otros, 1 GPS, 2 SBAS, 3 GLONASS, 4 QZSS, 5 BeiDou, 6 Galileo, 7 NavIC.
+     */
     private final GnssStatus.Callback gnssCallback = new GnssStatus.Callback() {
         @Override
         public void onSatelliteStatusChanged(GnssStatus status) {
             int used = 0, total = status.getSatelliteCount();
-            for (int i = 0; i < total; i++) if (status.usedInFix(i)) used++;
-            if (web != null) web.evaluateJavascript("window.__nativeSats&&__nativeSats(" + used + "," + total + ")", null);
+            int[] vC = new int[8], uC = new int[8], l5 = new int[8];
+            java.util.HashSet<Integer> satV = new java.util.HashSet<>(), satU = new java.util.HashSet<>();
+            java.util.HashSet<Integer> satVc[] = new java.util.HashSet[8], satUc[] = new java.util.HashSet[8];
+            for (int k = 0; k < 8; k++) { satVc[k] = new java.util.HashSet<>(); satUc[k] = new java.util.HashSet<>(); }
+            for (int i = 0; i < total; i++) {
+                int c = status.getConstellationType(i);
+                if (c < 0 || c > 7) c = 0;
+                int key = c * 10000 + status.getSvid(i);
+                satV.add(key); satVc[c].add(key);
+                boolean u = status.usedInFix(i);
+                if (u) { used++; satU.add(key); satUc[c].add(key); }
+                if (Build.VERSION.SDK_INT >= 26 && status.hasCarrierFrequencyHz(i)
+                        && status.getCarrierFrequencyHz(i) < 1.3e9f) l5[c]++;
+            }
+            StringBuilder det = new StringBuilder("[");
+            for (int k = 0; k < 8; k++) {
+                if (k > 0) det.append(',');
+                det.append('[').append(satVc[k].size()).append(',').append(satUc[k].size()).append(',').append(l5[k]).append(']');
+            }
+            det.append(']');
+            if (web != null) web.evaluateJavascript("window.__nativeSats&&__nativeSats(" + used + "," + total + "," + det
+                    + "," + satU.size() + "," + satV.size() + "," + (measRegistered ? 1 : 0) + ")", null);
         }
     };
+
+    /*
+     * Seguimiento completo (Android 12+): pide mediciones GNSS con fullTracking, lo que
+     * impide que el chip apague el rastreo entre lecturas para ahorrar batería.
+     * Las lecturas llegan a ritmo constante (normalmente 1 por segundo) y más estables.
+     */
+    private boolean fullTracking = true;
+    private boolean measRegistered = false;
+    private final GnssMeasurementsEvent.Callback measCallback = new GnssMeasurementsEvent.Callback() { };
+
+    private void startFullTracking() {
+        if (!fullTracking || measRegistered || Build.VERSION.SDK_INT < 31 || lm == null) return;
+        try {
+            GnssMeasurementRequest req = new GnssMeasurementRequest.Builder().setFullTracking(true).build();
+            measRegistered = lm.registerGnssMeasurementsCallback(req, getMainExecutor(), measCallback);
+        } catch (Exception e) {
+            measRegistered = false;
+        }
+    }
+
+    private void stopFullTracking() {
+        if (!measRegistered || lm == null) return;
+        try { lm.unregisterGnssMeasurementsCallback(measCallback); } catch (Exception ignored) { }
+        measRegistered = false;
+    }
 
     private void jsError(String msg) {
         if (web != null) web.evaluateJavascript("window.__nativeErr&&__nativeErr(" + org.json.JSONObject.quote(msg) + ")", null);
@@ -104,6 +157,7 @@ public class MainActivity extends Activity {
                 lm.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 2000, 0, gpsListener, Looper.getMainLooper());
             lm.registerGnssStatusCallback(gnssCallback);
             gpsRunning = true;
+            startFullTracking();
         } catch (SecurityException e) {
             jsError("Permite la ubicación para usar el GPS");
         }
@@ -114,6 +168,7 @@ public class MainActivity extends Activity {
         if (!gpsRunning || lm == null) return;
         lm.removeUpdates(gpsListener);
         lm.unregisterGnssStatusCallback(gnssCallback);
+        stopFullTracking();
         gpsRunning = false;
     }
 
@@ -308,6 +363,19 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void stopGps() {
             runOnUiThread(new Runnable() { @Override public void run() { stopNativeGps(false); } });
+        }
+
+        @JavascriptInterface
+        public void setFullTracking(final boolean on) {
+            runOnUiThread(new Runnable() { @Override public void run() {
+                fullTracking = on;
+                if (gpsRunning) { if (on) startFullTracking(); else stopFullTracking(); }
+            } });
+        }
+
+        @JavascriptInterface
+        public boolean fullTrackingSupported() {
+            return Build.VERSION.SDK_INT >= 31;
         }
 
         @JavascriptInterface
