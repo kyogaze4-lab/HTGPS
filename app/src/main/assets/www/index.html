@@ -123,6 +123,8 @@ label.f input,label.f select{padding:11px 12px;border-radius:10px;border:1px sol
 .help ol{margin:6px 0 0;padding-left:20px;display:grid;gap:6px}
 .danger{color:var(--bad)}
 .empty{text-align:center;padding:30px 12px;color:var(--mute)}
+.warnbar{border:1.5px solid var(--warn);border-radius:12px;padding:10px 12px;font-size:14px;line-height:1.4;background:var(--panel)}
+.warnbar b{color:var(--warn)}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .grid2 .wide,.fgrid .wide{grid-column:1/-1}
 .fgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:end}
@@ -208,16 +210,24 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
       <div class="dir" id="dDir">Activa el GPS</div>
       <div class="hint" id="dHint"></div>
     </div>
+    <div class="warnbar" id="frzBar" hidden></div>
     <div class="actions">
       <button class="btn primary" id="markBtn">Marcar aquí (promediar)</button>
       <button class="btn" id="skipBtn">Omitir</button>
       <button class="btn" id="gpsBtn">Activar GPS</button>
+      <button class="btn" id="tapeBtn" style="grid-column:1/-1">Llegar con cinta desde aquí</button>
     </div>
     <div class="card" id="avgCard" hidden>
       <h3>Promediando posición</h3>
       <div class="meas" id="avgTxt"></div>
       <div class="progress"><i id="avgBar"></i></div>
       <div class="row" style="margin-top:10px"><button class="btn" id="avgCancel">Cancelar</button></div>
+    </div>
+    <div class="card" id="refCard" hidden>
+      <h3>Llegada con cinta</h3>
+      <div class="tape" id="refBox"></div>
+      <p class="note" id="refNote" style="margin:8px 0 0"></p>
+      <div class="grid2" style="margin-top:10px"><button class="btn okb" id="refMark">Marcar como replanteado</button><button class="btn" id="refClear">Quitar auxiliar</button></div>
     </div>
     <div class="card"><h3>Comprobar con cinta</h3><div class="tape" id="tapeBox"><span class="note">Sin vértices cercanos.</span></div></div>
     <div class="card" id="measCard" hidden><h3>Registro de campo</h3><div class="meas" id="measTxt"></div></div>
@@ -244,6 +254,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
           <div class="lbig" id="lOff">—</div>
           <div class="lsub" id="lSta"></div>
           <div class="lnote" id="lNote">Activa el GPS</div>
+          <div class="warnbar" id="lFrz" hidden style="margin-top:8px"></div>
         </div>
         <div class="actions">
           <button class="btn primary" id="lMark">Marcar estaca (promediar)</button>
@@ -526,8 +537,10 @@ async function unzipKml(buf){
 }
 
 /* ================= GPS y brújula ================= */
-let watchId=null,lastT=0,lastRecv=0,ivl=null,sats=null;
+let watchId=null,lastT=0,lastRecv=0,ivl=null,sats=null,frozenN=0;
 function onFix(f){
+  // El chip GPS de muchos teléfonos repite la misma coordenada cuando caminas despacio ("modo estático")
+  if(gps&&Math.abs(f.lat-gps.lat)<1e-9&&Math.abs(f.lon-gps.lon)<1e-9)frozenN++;else frozenN=0;
   if(lastT&&f.t>lastT){const d=(f.t-lastT)/1000;if(d<30)ivl=ivl==null?d:ivl*0.7+d*0.3;}
   lastT=f.t;lastRecv=Date.now();gps=f;
   if(avg)avg.fixes.push(gps);
@@ -572,7 +585,7 @@ document.addEventListener("visibilitychange",()=>{if(document.visibilityState===
 
 /* ================= Promediado ================= */
 let avg=null;
-const AVG_UI={cards:["avgCard","lAvgCard"],bars:["avgBar","lAvgBar"],txts:["avgTxt","lAvgTxt"],btns:["markBtn","lMark","lFree"]};
+const AVG_UI={cards:["avgCard","lAvgCard"],bars:["avgBar","lAvgBar"],txts:["avgTxt","lAvgTxt"],btns:["markBtn","lMark","lFree","tapeBtn"]};
 /* Promedia lecturas durante S.avg segundos y entrega {lat,lon,acc,spread,n,t} a onDone */
 function startAvg(onDone){
   if(watchId===null){startGPS();toast("Activando GPS… vuelve a tocar cuando haya señal");return;}
@@ -585,6 +598,7 @@ function startAvg(onDone){
     if(el>=S.avg)finishAvg();},250);
 }
 $("markBtn").onclick=()=>{
+  if(gps&&frozenN>=FRZ)toast("Ojo: la posición está congelada; lo marcado puede no ser donde estás");
   const j=job();if(!j||!j.pts.length){toast("Primero importa vértices");return;}
   const tgt=j.tgt;
   startAvg(r=>{const p=j.pts[tgt];if(!p)return;p.meas=r;p.status="ok";save();
@@ -625,8 +639,28 @@ function renderDial(){
   $("hereDot").setAttribute("opacity",here?1:0);$("hereTxt").setAttribute("opacity",here?1:0);
 }
 let lastHere=false;
+const FRZ=4;
+function frozenMsg(){return `<b>La posición no ha cambiado en ${frozenN} lecturas.</b> El GPS del teléfono "congela" la posición cuando caminas muy despacio. Da 3 o 4 pasos a paso normal para que se actualice, o usa <b>Llegar con cinta</b>.`;}
+let refPt=null;
+function renderRef(p){const c=$("refCard");if(!p||!refPt||refPt.forId!==p.id){c.hidden=true;return;}c.hidden=false;
+  const o=offset(refPt,p),d=Math.hypot(o.e,o.n),az=(Math.atan2(o.e,o.n)*R2D+360)%360,mag=(az-S.decl+360)%360;
+  const ns=o.n>=0?"Norte":"Sur",eo=o.e>=0?"Este":"Oeste";
+  $("refBox").innerHTML=`<div><span><b>Distancia</b></span><span>${d.toFixed(2)} m</span></div>
+    <div><span>Rumbo en la brújula</span><span>${mag.toFixed(0)}° ${CARD(mag)}</span></div>
+    ${S.decl?`<div><span>Rumbo verdadero</span><span>${az.toFixed(1)}°</span></div>`:""}
+    <div><span>Hacia el ${ns}</span><span>${Math.abs(o.n).toFixed(2)} m</span></div>
+    <div><span>Luego hacia el ${eo}</span><span>${Math.abs(o.e).toFixed(2)} m</span></div>`;
+  $("refNote").textContent=`Clava una estaca auxiliar donde hiciste la lectura y mide desde ella: ${d.toFixed(2)} m con rumbo ${mag.toFixed(0)}° en la brújula, o con escuadra ${Math.abs(o.n).toFixed(2)} m al ${ns} y luego ${Math.abs(o.e).toFixed(2)} m al ${eo}. La precisión es la del GPS en la auxiliar (±${refPt.acc.toFixed(1)} m).`;}
+$("tapeBtn").onclick=()=>{const j=job(),p=j&&j.pts[j.tgt];if(!p){toast("Primero elige un vértice");return;}
+  startAvg(r=>{refPt=Object.assign({forId:p.id},r);toast("Estaca auxiliar registrada");render();});};
+$("refClear").onclick=()=>{refPt=null;render();};
+$("refMark").onclick=()=>{const j=job(),p=j&&j.pts[j.tgt];if(!p||!refPt)return;
+  p.meas={lat:p.lat,lon:p.lon,acc:refPt.acc,spread:refPt.spread,n:refPt.n,t:Date.now(),method:"cinta",ref:{lat:refPt.lat,lon:refPt.lon}};
+  p.status="ok";refPt=null;save();toast(`${p.name} replanteado con cinta`);nextPending();};
 function renderGuide(){
   const j=job();const p=j&&j.pts[j.tgt];
+  $("frzBar").hidden=!(gps&&frozenN>=FRZ);if(gps&&frozenN>=FRZ)$("frzBar").innerHTML=frozenMsg();
+  renderRef(p);
   $("gpsBtn").textContent=watchId===null?"Activar GPS":"Apagar GPS";
   if(!p){$("tName").textContent="—";$("tInfo").textContent="Importa vértices en Trabajo";$("dBig").textContent="—";$("dUnit").textContent="";$("dDir").textContent="";$("dHint").textContent="";$("tapeBox").innerHTML='<span class="note">Sin vértices.</span>';$("measCard").hidden=true;renderDial();return;}
   const u=toUTM(p.lat,p.lon,S.zone);
@@ -646,7 +680,9 @@ function renderGuide(){
   // referencias de cinta: vértices más cercanos (prefiere marcados)
   const refs=j.pts.filter(q=>q!==p).map(q=>({q,d:distBear(q,p).d})).sort((a,b)=>(b.q.status==="ok")-(a.q.status==="ok")||a.d-b.d).slice(0,3);
   $("tapeBox").innerHTML=refs.length?refs.map(r=>`<div><span>Desde ${esc(r.q.name)} <small style="color:var(--mute)">${r.q.status==="ok"?"marcado":"proyecto"}</small></span><span>${r.d.toFixed(2)} m</span></div>`).join(""):'<span class="note">Sin otros vértices.</span>';
-  if(p.meas){const o=offset(p,p.meas);$("measCard").hidden=false;
+  if(p.meas&&p.meas.method==="cinta"){$("measCard").hidden=false;
+    $("measTxt").innerHTML=`Replanteado con cinta el ${new Date(p.meas.t).toLocaleString("es-MX",{dateStyle:"short",timeStyle:"short"})}<br>desde una estaca auxiliar medida con GPS (±${p.meas.acc.toFixed(1)} m, ${p.meas.n} lecturas)`;}
+  else if(p.meas){const o=offset(p,p.meas);$("measCard").hidden=false;
     $("measTxt").innerHTML=`Medido ${new Date(p.meas.t).toLocaleString("es-MX",{dateStyle:"short",timeStyle:"short"})} · ${p.meas.n} lecturas<br>Diferencia con proyecto: ${fmtM(Math.hypot(o.e,o.n))} m (${o.n>=0?"N":"S"} ${Math.abs(o.n).toFixed(2)}, ${o.e>=0?"E":"O"} ${Math.abs(o.e).toFixed(2)})<br>Precisión media ±${p.meas.acc.toFixed(1)} m · dispersión ${p.meas.spread.toFixed(2)} m`;}
   else $("measCard").hidden=true;
   renderDial();
@@ -1011,7 +1047,7 @@ $("expCsv").onclick=()=>{const j=job();if(!j){toast("Sin trabajo");return;}
   j.pts.forEach(p=>{const u=toUTM(p.lat,p.lon,S.zone);let m=["","","","","","","","","","",""];
     if(p.meas){const um=toUTM(p.meas.lat,p.meas.lon,S.zone),o=offset(p,p.meas);
       m=[p.meas.lat.toFixed(8),p.meas.lon.toFixed(8),um.E.toFixed(3),um.N.toFixed(3),o.e.toFixed(3),o.n.toFixed(3),Math.hypot(o.e,o.n).toFixed(3),p.meas.acc.toFixed(1),p.meas.spread.toFixed(2),p.meas.n,new Date(p.meas.t).toLocaleString("es-MX")];}
-    rows.push([p.name,{ok:"marcado",pend:"pendiente",skip:"omitido"}[p.status],p.lat.toFixed(8),p.lon.toFixed(8),u.E.toFixed(3),u.N.toFixed(3),...m,p.note]);});
+    rows.push([p.name,{ok:"marcado",pend:"pendiente",skip:"omitido"}[p.status],p.lat.toFixed(8),p.lon.toFixed(8),u.E.toFixed(3),u.N.toFixed(3),...m,p.note+(p.meas&&p.meas.method==="cinta"?" [replanteado con cinta desde estaca auxiliar]":"")]);});
   deliver(`Campo ${j.name} ${stamp()}.csv`,"﻿"+rows.map(r=>r.map(v=>/[",;\n]/.test(String(v))?`"${String(v).replace(/"/g,'""')}"`:v).join(",")).join("\r\n"),"text/csv");};
 $("expGpx").onclick=()=>{const j=job();if(!j){toast("Sin trabajo");return;}const ms=j.pts.filter(p=>p.meas);if(!ms.length){toast("Aún no hay vértices marcados");return;}
   const x=s=>esc(s);
@@ -1125,6 +1161,7 @@ function renderLines(){
   $("lSegName").textContent=`${sg.na} → ${sg.nb}`;
   $("lSegInfo").textContent=`Tramo ${sg.i+1} de ${sg.n} · ${sg.L.toFixed(2)} m · rumbo ${sg.az.toFixed(0)}° · ${segStakes(sg).length} estacas`;
   const q=gps?rel(sg,gps):null,st=targetSt(sg,q?q.al:0);
+  $("lFrz").hidden=!(gps&&frozenN>=FRZ);if(gps&&frozenN>=FRZ)$("lFrz").innerHTML=`<b>La posición no ha cambiado en ${frozenN} lecturas.</b> El GPS del teléfono la "congela" cuando caminas muy despacio. Da unos pasos a paso normal para que se actualice; para el último metro, mide con cinta desde la estaca anterior.`;
   drawLine(sg,q,st);
   if(!q){$("lOff").textContent="—";$("lOff").className="lbig";$("lSta").textContent=st!=null?`Siguiente estaca: ${st.toFixed(2)} m desde ${sg.na}`:"Todas las estacas del tramo marcadas";
     $("lNote").textContent=watchId===null?"Activa el GPS":"Buscando satélites…";}
