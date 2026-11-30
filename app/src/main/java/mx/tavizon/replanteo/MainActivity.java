@@ -61,16 +61,18 @@ public class MainActivity extends Activity {
     private final LocationListener gpsListener = new LocationListener() {
         @Override
         public void onLocationChanged(Location l) {
-            boolean isGps = LocationManager.GPS_PROVIDER.equals(l.getProvider());
-            if (isGps) lastGpsFix = System.currentTimeMillis();
-            else if (System.currentTimeMillis() - lastGpsFix < 5000) return; // con GPS activo se ignora la red
+            boolean isMain = primaryProvider.equals(l.getProvider());
+            if (isMain) lastGpsFix = System.currentTimeMillis();
+            else if (System.currentTimeMillis() - lastGpsFix < 5000) return; // con el proveedor principal activo se ignora la red
+            // Ubicación simulada = viene de un receptor GNSS externo (Bluetooth/RTK) a través de su app
+            boolean mock = Build.VERSION.SDK_INT >= 31 ? l.isMock() : l.isFromMockProvider();
             String js = String.format(Locale.US,
-                    "window.__nativeFix&&__nativeFix(%.8f,%.8f,%.2f,%.1f,%.2f,%d)",
+                    "window.__nativeFix&&__nativeFix(%.9f,%.9f,%.3f,%.1f,%.2f,%d,%d,'%s')",
                     l.getLatitude(), l.getLongitude(),
                     l.hasAccuracy() ? l.getAccuracy() : 99.0,
                     l.hasBearing() ? l.getBearing() : -1.0,
                     l.hasSpeed() ? l.getSpeed() : -1.0,
-                    l.getTime());
+                    l.getTime(), mock ? 1 : 0, l.getProvider());
             if (web != null) web.evaluateJavascript(js, null);
         }
         @Override public void onStatusChanged(String p, int s, Bundle b) { }
@@ -143,6 +145,16 @@ public class MainActivity extends Activity {
         if (web != null) web.evaluateJavascript("window.__nativeErr&&__nativeErr(" + org.json.JSONObject.quote(msg) + ")", null);
     }
 
+    /* Motor de ubicación: "gps" (receptor directo) o "fused" (Android 12+: GPS + sensores de movimiento) */
+    private String engine = "gps";
+    private String primaryProvider = LocationManager.GPS_PROVIDER;
+
+    private boolean fusedAvailable() {
+        if (Build.VERSION.SDK_INT < 31) return false;
+        if (lm == null) lm = (LocationManager) getSystemService(LOCATION_SERVICE);
+        return lm.getAllProviders().contains(LocationManager.FUSED_PROVIDER);
+    }
+
     private void startNativeGps() {
         gpsWanted = true;
         if (gpsRunning) return;
@@ -151,9 +163,14 @@ public class MainActivity extends Activity {
         try {
             if (!lm.isProviderEnabled(LocationManager.GPS_PROVIDER))
                 jsError("La ubicación del teléfono está apagada. Actívala en Ajustes.");
-            // 0 ms y 0 m: cada lectura que entregue el receptor (normalmente 1 por segundo o más)
-            lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 0, 0, gpsListener, Looper.getMainLooper());
-            if (lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER))
+            primaryProvider = LocationManager.GPS_PROVIDER;
+            if ("fused".equals(engine)) {
+                if (fusedAvailable()) primaryProvider = LocationManager.FUSED_PROVIDER;
+                else jsError("Este Android no tiene el motor fusionado; se usa GPS directo.");
+            }
+            // 0 ms y 0 m: cada lectura que entregue el proveedor (normalmente 1 por segundo o más)
+            lm.requestLocationUpdates(primaryProvider, 0, 0, gpsListener, Looper.getMainLooper());
+            if (LocationManager.GPS_PROVIDER.equals(primaryProvider) && lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER))
                 lm.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 2000, 0, gpsListener, Looper.getMainLooper());
             lm.registerGnssStatusCallback(gnssCallback);
             gpsRunning = true;
@@ -376,6 +393,21 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public boolean fullTrackingSupported() {
             return Build.VERSION.SDK_INT >= 31;
+        }
+
+        @JavascriptInterface
+        public boolean fusedSupported() {
+            return fusedAvailable();
+        }
+
+        @JavascriptInterface
+        public void setEngine(final String e) {
+            runOnUiThread(new Runnable() { @Override public void run() {
+                String ne = "fused".equals(e) ? "fused" : "gps";
+                if (ne.equals(engine)) return;
+                engine = ne;
+                if (gpsRunning) { stopNativeGps(true); startNativeGps(); }
+            } });
         }
 
         @JavascriptInterface
