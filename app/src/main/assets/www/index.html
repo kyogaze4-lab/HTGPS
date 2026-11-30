@@ -360,7 +360,24 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
             <label class="f">Tolerancia "AQUÍ" (m)<input id="sTol" type="number" step="0.1" min="0.1" inputmode="decimal"></label>
             <label class="f wide">Segundos para promediar<input id="sAvg" type="number" min="3" max="120" inputmode="numeric"></label>
           </div>
+          <label class="f" id="sEngRow">Motor de ubicación<select id="sEng" class="sel"><option value="gps">GPS directo (recomendado)</option><option value="fused">Fusionado (GPS + sensores)</option></select></label>
+          <p class="note" id="sEngNote" style="margin:-4px 0 0">El fusionado usa también el acelerómetro y los pasos; en algunos teléfonos sigue mejor cuando caminas despacio cerca del punto. Prueba ambos en el mismo lugar.</p>
           <label class="chk" id="sFullRow"><input type="checkbox" id="sFull">Seguimiento completo del GPS: lecturas a ritmo constante y más estables; gasta más batería</label>
+        </div>
+      </details>
+
+      <details class="card sec">
+        <summary>Receptor GNSS externo <small id="extSum"></small></summary>
+        <div class="secbody">
+          <div class="warnbar" id="extStat" style="border-color:var(--line)"></div>
+          <p class="note" style="margin:0">Un receptor por Bluetooth (por ejemplo Emlid Reach RX, ArduSimple, Bad Elf o Garmin GLO) no congela la posición, y si es RTK da precisión de centímetros. Replanteo lo usa solo, sin configurar nada aquí:</p>
+          <ol style="margin:0;padding-left:20px;display:grid;gap:6px;font-size:14px">
+            <li>Instala la app que lee tu receptor (la del fabricante, o un cliente NTRIP como Lefebure NTRIP Client si usas correcciones RTK).</li>
+            <li>En el teléfono activa las Opciones de desarrollador (Ajustes &gt; Acerca del teléfono &gt; toca 7 veces "Número de compilación").</li>
+            <li>En Opciones de desarrollador, en "Seleccionar app de ubicación simulada", elige la app del receptor.</li>
+            <li>Conecta el receptor en esa app y abre Replanteo. Arriba verás <b>EXT</b> junto a la precisión cuando las posiciones vengan del receptor.</li>
+          </ol>
+          <p class="note" style="margin:0">Usa el motor "GPS directo" con el receptor externo.</p>
         </div>
       </details>
 
@@ -547,14 +564,17 @@ function onFix(f){
   render();
 }
 /* Lecturas directas del receptor GPS del teléfono (app Android) */
-window.__nativeFix=function(lat,lon,acc,hd,spd,t){onFix({lat,lon,acc,hd:hd<0?null:hd,spd:spd<0?null:spd,t});};
+/* mock=1: la posición viene de una app de ubicación simulada, es decir, de un receptor GNSS externo */
+window.__nativeFix=function(lat,lon,acc,hd,spd,t,mock,prov){if(mock)lastExt=Date.now();onFix({lat,lon,acc,hd:hd<0?null:hd,spd:spd<0?null:spd,t,ext:!!mock,prov:prov||"gps"});};
+let lastExt=0;
+const fmtAcc=a=>a<1?a.toFixed(2):a.toFixed(1);
 /* u/v = señales usadas/vistas; det = [vistos,usados,señales L5] por constelación; uu/vu = satélites distintos; ft = seguimiento completo activo */
 window.__nativeSats=function(u,v,det,uu,vu,ft){sats={u,v,det,uu:uu??u,vu:vu??v,ft:!!ft};};
 window.__nativeErr=function(m){toast(m);};
 setInterval(()=>{if(watchId!==null&&gps&&Date.now()-lastRecv>4000)render();},1000);
 function startGPS(){
   if(watchId!==null)return;
-  if(window.AndroidBridge&&AndroidBridge.startGps){watchId="native";if(AndroidBridge.setFullTracking)AndroidBridge.setFullTracking(S.full!==false);AndroidBridge.startGps();S.gpsOn=true;save();startCompass();render();return;}
+  if(window.AndroidBridge&&AndroidBridge.startGps){watchId="native";if(AndroidBridge.setFullTracking)AndroidBridge.setFullTracking(S.full!==false);if(AndroidBridge.setEngine)AndroidBridge.setEngine(S.engine||"gps");AndroidBridge.startGps();S.gpsOn=true;save();startCompass();render();return;}
   if(!("geolocation" in navigator)){toast("Este navegador no tiene GPS");return;}
   watchId=navigator.geolocation.watchPosition(p=>{
     onFix({lat:p.coords.latitude,lon:p.coords.longitude,acc:p.coords.accuracy,hd:p.coords.heading,spd:p.coords.speed,t:p.timestamp});
@@ -673,7 +693,7 @@ function renderGuide(){
     $("dBig").textContent=fmtM(r.d);$("dUnit").textContent="m";
     const ns=r.o.n>=0?"Norte":"Sur",eo=r.o.e>=0?"Este":"Oeste";
     $("dDir").textContent=here?"Estás sobre el vértice":`${fmtM(Math.abs(r.o.n))} m ${ns} · ${fmtM(Math.abs(r.o.e))} m ${eo}`;
-    $("dHint").textContent=`Rumbo ${r.b.toFixed(0)}° ${CARD(r.b)} · precisión GPS ±${gps.acc.toFixed(1)} m`+(ivl?` · actualiza c/${ivl.toFixed(1)} s`:"")+(heading==null?" · sin brújula":"")+(r.d<gps.acc&&!here?" · ya estás dentro del error del GPS: afina con cinta":"");
+    $("dHint").textContent=`Rumbo ${r.b.toFixed(0)}° ${CARD(r.b)} · ${gps.ext?"receptor externo":"precisión GPS"} ±${fmtAcc(gps.acc)} m`+(ivl?` · actualiza c/${ivl.toFixed(1)} s`:"")+(heading==null?" · sin brújula":"")+(r.d<gps.acc&&!here?" · ya estás dentro del error del GPS: afina con cinta":"");
     box.classList.toggle("here",here);
     if(here&&!lastHere&&navigator.vibrate)navigator.vibrate(200);lastHere=here;
   }
@@ -856,7 +876,7 @@ function mHint(){
   $("mClose").disabled=mDraft.length<3;$("mDone").disabled=mDraft.length<2;$("mUndoL").disabled=!mDraft.length;$("mUndoV").disabled=!mNewV.length;}
 document.querySelectorAll(".mtools button").forEach(b=>b.onclick=()=>setMode(b.dataset.m));
 $("mHere").onclick=()=>{const j=job();if(!gps){toast(watchId===null?"Activa el GPS primero":"Esperando señal GPS");if(watchId===null)startGPS();return;}
-  const p=newVertex(j,{lat:gps.lat,lon:gps.lon},`Agregado en mi posición (±${gps.acc.toFixed(1)} m)`);mNewV.push(p.id);
+  const p=newVertex(j,{lat:gps.lat,lon:gps.lon},`Agregado en mi posición (±${fmtAcc(gps.acc)} m${gps.ext?", receptor externo":""})`);mNewV.push(p.id);
   if(!view.ready)fit();toast(`${p.name} agregado en tu posición`);mHint();render();};
 $("mUndoV").onclick=()=>{const j=job(),id=mNewV.pop();if(!j||!id)return;const p=j.pts.find(q=>q.id===id);
   if(p&&!p.meas){j.pts=j.pts.filter(q=>q.id!==id);if(j.tgt>=j.pts.length)j.tgt=0;save();toast(`${p.name} quitado`);}mHint();render();};
@@ -900,6 +920,11 @@ function renderJob(){
   $("jStats").textContent=j?`${j.pts.length} vértice${j.pts.length===1?"":"s"} · ${j.pts.filter(p=>p.status==="ok").length} marcados · ${paths(j).length} línea${paths(j).length===1?"":"s"}`:"Importa un archivo o crea un trabajo vacío.";
   $("sZone").value=S.zone;$("sHemi").value=S.south?"S":"N";$("sDecl").value=S.decl;$("sTol").value=S.tol;$("sAvg").value=S.avg;
   $("sFull").checked=S.full!==false;$("sFullRow").hidden=!(window.AndroidBridge&&AndroidBridge.fullTrackingSupported&&AndroidBridge.fullTrackingSupported());
+  const fz=!!(window.AndroidBridge&&AndroidBridge.fusedSupported&&AndroidBridge.fusedSupported());$("sEngRow").hidden=$("sEngNote").hidden=!fz;$("sEng").value=S.engine||"gps";
+  const ext=gps&&gps.ext&&Date.now()-lastExt<5000;
+  $("extSum").textContent=ext?"conectado":"";
+  $("extStat").innerHTML=ext?`<b style="color:var(--ok)">Recibiendo posiciones del receptor externo</b> · precisión ±${fmtAcc(gps.acc)} m`:
+    (watchId===null?"Activa el GPS para comprobar si hay un receptor externo conectado.":"No hay receptor externo: las posiciones vienen del GPS del teléfono.");
 }
 $("jobSel").onchange=e=>{S.cur=e.target.value;view.ready=false;origin=null;save();render();};
 $("sZone").onchange=e=>{S.zone=Math.min(60,Math.max(1,parseInt(e.target.value)||13));save();render();};
@@ -907,6 +932,8 @@ $("sHemi").onchange=e=>{S.south=e.target.value==="S";save();};
 $("sDecl").onchange=e=>{S.decl=parseFloat(e.target.value)||0;save();};
 $("sTol").onchange=e=>{S.tol=Math.max(.1,parseFloat(e.target.value)||.6);save();render();};
 $("sAvg").onchange=e=>{S.avg=Math.min(120,Math.max(3,parseInt(e.target.value)||15));save();};
+$("sEng").onchange=e=>{S.engine=e.target.value;save();if(window.AndroidBridge&&AndroidBridge.setEngine)AndroidBridge.setEngine(S.engine);
+  toast(S.engine==="fused"?"Motor fusionado activado":"GPS directo activado");};
 $("sFull").onchange=e=>{S.full=e.target.checked;save();if(window.AndroidBridge&&AndroidBridge.setFullTracking)AndroidBridge.setFullTracking(S.full);
   toast(S.full?"Seguimiento completo activado":"Seguimiento completo desactivado");};
 const CONS=["Otros","GPS","SBAS","GLONASS","QZSS","BeiDou","Galileo","NavIC"];
@@ -919,6 +946,7 @@ function renderSats(){
   $("satBox").innerHTML=rows.join("");
   const l5=sats.det&&sats.det.some(d=>d[2]>0);
   $("satHint").textContent=(sats.ft?"Seguimiento completo activo. ":"")+(l5?"Tu teléfono recibe doble frecuencia (L5). ":"")+
+    (gps&&gps.ext?"Las posiciones vienen del receptor externo; estos satélites son los del teléfono. ":"")+(gps&&gps.prov==="fused"?"Motor fusionado activo. ":"")+
     "Otras apps suelen contar señales vistas, no satélites usados; compara con estos números.";
 }
 /* ================= Edición: trabajo, vértices y líneas ================= */
@@ -1174,7 +1202,7 @@ function renderLines(){
       if(here&&!renderLines._h&&navigator.vibrate)navigator.vibrate(200);renderLines._h=here;}
     else $("lSta").textContent="Todas las estacas del tramo marcadas";
     $("lNote").textContent=`Avance ${q.al.toFixed(2)} de ${sg.L.toFixed(2)} m`+(q.al<0?" (antes del inicio)":q.al>sg.L?" (después del final)":"")+
-      ` · izquierda/derecha caminando de ${sg.na} a ${sg.nb} · GPS ±${gps.acc.toFixed(1)} m`;
+      ` · izquierda/derecha caminando de ${sg.na} a ${sg.nb} · ${gps.ext?"EXT":"GPS"} ±${fmtAcc(gps.acc)} m`;
   }
   const stk=segStakes(sg).slice().sort((a,b)=>a.al-b.al);
   $("lStakes").innerHTML=stk.length?stk.map(s=>`<li><span>${s.st!=null?"Est. "+s.st.toFixed(2):"Libre "+s.al.toFixed(2)} m</span><span>${Math.abs(s.rt).toFixed(2)} m ${s.rt>=0?"der":"izq"} · ±${s.acc.toFixed(1)}</span><button data-id="${s.id}" aria-label="Borrar estaca">×</button></li>`).join(""):'<li><span class="note">Aún no hay estacas en este tramo.</span></li>';
@@ -1196,7 +1224,7 @@ function render(){
   const ch=$("gpsChip");ch.className="chip"+(gps?(gps.acc<=3?" good":gps.acc<=8?" mid":" poor"):"");
   const stale=gps&&Date.now()-lastRecv>4000;
   if(stale)ch.className="chip poor";
-  ch.lastElementChild.textContent=watchId===null?"GPS apagado":!gps?(sats?`Buscando… ${sats.uu}/${sats.vu} sat`:"Buscando…"):stale?`Sin señal ${Math.round((Date.now()-lastRecv)/1000)} s`:`±${gps.acc.toFixed(1)} m`+(sats?` · ${sats.uu}/${sats.vu} sat`:"");
+  ch.lastElementChild.textContent=watchId===null?"GPS apagado":!gps?(sats?`Buscando… ${sats.uu}/${sats.vu} sat`:"Buscando…"):stale?`Sin señal ${Math.round((Date.now()-lastRecv)/1000)} s`:(gps.ext?`EXT ±${fmtAcc(gps.acc)} m`:`±${fmtAcc(gps.acc)} m`+(sats?` · ${sats.uu}/${sats.vu} sat`:""));
   if(curView==="vGuide")renderSats();
   if(curView==="vGuide")renderGuide();
   else if(curView==="vList")renderList();
